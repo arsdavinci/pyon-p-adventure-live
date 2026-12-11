@@ -11,22 +11,35 @@
   receipt.id="giftReceipt";receipt.setAttribute("role","status");
   document.querySelector(".game-wrap").append(receipt);
   function showReceipt(e,effect){
-    const art={coin:"rose",enemy:"fish",ice:"snow",hp:"heart",manju:"berry",2:"flute",3:"gun",12:"galaxy",fire:"fire",8:"wolf",17:"light",26:"fest"};
-    const key=art[effect]||"rose",img=new Image();img.src="assets/live-guide/"+key+".webp";img.alt="";
-    receipt.replaceChildren(img,document.createTextNode(String(e.name||"視聴者").slice(0,18)+" さんから "+String(e.gift||"ギフト").slice(0,24)+" ×"+(e.count||1)+(playing()?"！":"（プレイ開始でお届け）")));
+    const icon=effect?.art, parts=[];
+    if(icon){const img=new Image();img.src="assets/live-guide/"+icon+".webp";img.alt="";parts.push(img)}
+    const caption=effect ? effect.label+" ×"+(e.count||1)+(playing()?"！":"（プレイ開始でお届け）") : (e.gift||"ギフト")+"（お礼のみ）";
+    receipt.replaceChildren(...parts,document.createTextNode(String(e.name||"視聴者").slice(0,18)+" さんから "+caption));
     receipt.classList.remove("arrived");void receipt.offsetWidth;receipt.classList.add("arrived");
     clearTimeout(receiptTimer);receiptTimer=setTimeout(()=>receipt.classList.remove("arrived"),3600);
   }
-  const aliases=[
-    ["coin","バラ","Rose"],["enemy","びっくりした魚","Surprised Fish","Surprised Fish!"],
-    ["manju","いちごチョコ","Chocolate Strawberry","Chocolate Strawberries"],
-    ["hp","ハートミー","Heart Me"],["ice","雪うさぎ","Snow Bunny","Snow Rabbit"],
-    [2,"テンポフルート","Tempo Flute"],[3,"マネーガン","Money Gun"],[12,"銀河","Galaxy"],
-    ["fire","幕開けの花火","Opening Fireworks"],[8,"ホワイトウルフ","White Wolf"],
-    [17,"ライトオン","Light On","Lights On"],[26,"FESTバース","FESTverse","FEST Verse"]
+  // Verified against Japanese gift listings. TikTok spells the fish "Suprised Fish".
+  const catalog=[
+    ["coin","rose",[5655],"バラ","Rose"],
+    ["enemy","fish",[15564],"びっくりした魚","Suprised Fish","Surprised Fish","Surprised Fish!"],
+    ["manju","berry",[11960],"いちごチョコ","Choco Strawberries","Chocolate Strawberry","Chocolate Strawberries"],
+    ["hp","heart",[7934],"ハートミー","Heart Me"],
+    ["ice","snow",[15849],"雪うさぎ","Snow Rabbit","Snow Bunny"],
+    [2,"flute",[232592],"テンポフルート","Tempo Flute"],
+    [3,"gun",[7168],"マネーガン","Money Gun"],
+    [12,"galaxy",[11046],"銀河","Galaxy"],
+    ["fire","fire",[18157],"幕開けの花火","Exclusive Spark","Opening Fireworks"],
+    [8,"wolf",[10354,9608],"ホワイトウルフ","White Wolf"],
+    [17,"light",[7481],"ライトオン","Lights On","Light On"],
+    [26,"fest",[1444208],"FESTバース","FEST World","FESTverse","FEST Verse"]
   ];
+  const byId=new Map(), byName=new Map();
   const normalize=s=>String(s||"").normalize("NFKC").trim().toLowerCase();
-  const effects=new Map(aliases.flatMap(([effect,...names])=>names.map(n=>[normalize(n),effect])));
+  for(const [effect,art,ids,label,...aliases] of catalog){
+    const gift={effect,art,label};
+    for(const id of ids)byId.set(id,gift);
+    for(const name of [label,...aliases])byName.set(normalize(name),gift);
+  }
   const pending=[];
   const playing=()=>typeof state!=="undefined"&&state.mode==="playing";
   window.liveGiant=()=>playing()&&performance.now()<giantUntil;
@@ -91,10 +104,10 @@
       meter.textContent="「応援」とコメントしてね　"+gauge+"/5";return;
     }
     if(e.type!=="gift")return;
-    const effect=effects.get(normalize(e.gift))??"coin";
-    showReceipt(e,effect);
+    const gift=byId.get(Number(e.giftId))??byName.get(normalize(e.gift));
+    showReceipt(e,gift);
     const name=String(e.name||"視聴者").slice(0,18);
-    pending.push({effect,name,left:Math.max(1,Math.floor(Number(e.count)||1))});
+    if(gift)pending.push({effect:gift.effect,name,left:Math.max(1,Math.floor(Number(e.count)||1))});
     notify(name+"さん、ありがとう！");
   }
   setInterval(()=>{
