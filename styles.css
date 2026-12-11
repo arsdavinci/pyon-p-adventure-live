@@ -2609,3 +2609,23 @@ body[data-layout="handheld"][data-orient="land"] .guideTrack .burst {font-size:c
 body[data-layout="handheld"][data-orient="land"] .hud {
   padding-right:calc(1872 * var(--uL) - var(--guide-land-x) + 22 * var(--uL));
 }
+
+/* Two compact lines, outside the movie skip target and the game controls. */
+.game-wrap #giftReceipt {
+  top: max(34px, 14%);right: 5%;max-width: 84%;box-sizing: border-box;
+  font-size: clamp(11px, 1.65vw, 18px);line-height:1.35;
+  padding:.44em .78em .48em .54em;border-radius:1.1em;
+  border:1px solid #f4d9ff88;background:linear-gradient(115deg,#3a2755f0,#222040ed);
+  box-shadow:0 3px 10px #1d11362e;pointer-events:none;
+}
+#giftReceipt span{min-width:0}
+#giftReceipt b,#giftReceipt small{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#giftReceipt small{font-size:.88em;font-weight:700;color:#ffe3ad}
+@media (prefers-reduced-motion:reduce){.game-wrap #giftReceipt.arrived{animation:none}}
+
+.game-wrap #giftReceipt.movie{top:7px;right:3%;max-width:65%}
+body[data-layout="handheld"][data-orient="port"] #thanks:not(:empty){
+ position:absolute;top:calc(4 * var(--u));right:calc(12 * var(--u));z-index:1;
+ background:#211e31;border-radius:5px;font-size:calc(21 * var(--u));max-width:48%;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}

@@ -6,18 +6,27 @@
   const environments=new Map([["moonians0422","live-rehearsal"],["louis_dezon","live-rehearsal-louis_dezon"]]);
   if(!environments.has(channel)){status.textContent="ギフト早見表・単体プレイ";return}
   let gauge=0,giantUntil=0,cheerAfter=0,lastState,endpoint="",session="",seq=null,epoch=0;
-  let noteTimer,receiptTimer;
+  let noteTimer,receiptTimer,receiptBurst=0,connection="LIVE接続確認中";
   const opened=Date.now(),cursorKey="pyonpy-live-cursor:"+channel;
   const receipt=document.createElement("div");
   receipt.id="giftReceipt";receipt.setAttribute("role","status");
   document.querySelector(".game-wrap").append(receipt);
-  function showReceipt(e,effect){
-    const icon=effect?.art, parts=[];
+  function showReceipt(e,gift,reason){
+    const parts=[], icon=gift?.art;
     if(icon){const img=new Image();img.src="assets/live-guide/"+icon+"-icon."+((icon==="rose"||icon==="gun")?"png":"webp");img.alt="";parts.push(img)}
-    const caption=effect ? effect.label+" ×"+(e.count||1)+(playing()?"！":"（プレイ開始でお届け）") : (e.gift||"ギフト")+"（お礼のみ）";
-    receipt.replaceChildren(...parts,document.createTextNode(String(e.name||"視聴者").slice(0,18)+" さんから "+caption));
-    receipt.classList.remove("arrived");void receipt.offsetWidth;receipt.classList.add("arrived");
-    clearTimeout(receiptTimer);receiptTimer=setTimeout(()=>receipt.classList.remove("arrived"),3600);
+    const line=document.createElement("span"),title=document.createElement("b"),sub=document.createElement("small");
+    title.textContent=e.name+"さん　"+(gift?.label||e.gift||"ギフト")+" ×"+e.count;
+    sub.textContent=reason+(receiptBurst>1?"　ほか"+(receiptBurst-1)+"件":"");
+    receipt.classList.toggle("movie",state.mode==="movie");
+    line.append(title,sub);receipt.replaceChildren(...parts,line);
+    receipt.classList.add("arrived");
+    clearTimeout(receiptTimer);receiptTimer=setTimeout(clearReceipt,3100);
+  }
+  function clearReceipt(){receipt.classList.remove("arrived");receiptBurst=0;clearTimeout(receiptTimer)}
+  function renderStatus(){
+    const n=pending.length+(playing()?state.liveActions?.queue?.length||0:0);
+    const message=n?connection.split(" ")[0]+" · お届け待ち "+n+"件":connection;
+    if(status.textContent!==message)status.textContent=message;
   }
   // Verified against Japanese gift listings. TikTok spells the fish "Suprised Fish".
   const catalog=[
@@ -55,7 +64,37 @@
   }
   const pending=[]; const round=()=>state.liveRound??(state.liveRound={});
   const playing=()=>typeof state!=="undefined"&&state.mode==="playing";
-  window.liveGiant=()=>playing()&&performance.now()<giantUntil;
+  // A frame in "playing" can still be the wipe, a tutorial or a modal.
+  const ready=()=>playing()&&!document.hidden&&!state.titleAsk&&!pendingCourseStart&&
+    overlay.classList.contains("hidden")&&!FX.transitioning()&&!Tutorial.active()&&!TrialEnd.isOpen()&&state.hp>0;
+  window.liveGiant=()=>playing()&&lastState===round()&&(state.playClock||0)<giantUntil;
+  const text=(v,n)=>typeof v==="string"?v.replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g," ").trim().slice(0,n):"";
+  const countOf=v=>Number.isSafeInteger(+v)&&+v>0?Math.min(+v,100000):1;
+  const assist=k=>typeof k==="string"&&k.startsWith("assist:");
+  const hazard=k=>["enemy","ice","assist:storm","assist:slow"].includes(k);
+  const maxPending=128;
+  // Leave room for every effect even if only one kind is being sent.
+  // A long burst shares a parcel, while the chat keeps individual names.
+  const burstLimit=8;
+  let wasReady=false,safeUntil=0,interrupted=false;
+  function checkpoint(){
+    if(!session||seq===null)return;
+    try{
+      const jobs=pending.map(({name,left,unit,effect})=>[name,left,unit,effect]);
+      if(!state.liveHandedOff)for(const a of state.liveActions?.queue??[])jobs.push([a.name,1,a.unit,"assist:"+a.k]);
+      sessionStorage.setItem(cursorKey,JSON.stringify({session,seq,time:Date.now(),jobs}));
+    }catch{}
+  }
+  window.liveAssistStarted=checkpoint;
+  window.addEventListener("pagehide",checkpoint);
+  function syncRound(){
+    const token=round();
+    if(lastState!==token){
+      lastState=token;reset();wasReady=false;safeUntil=0;lastEffect=undefined;
+      for(let i=pending.length-1;i>=0;i--)if(pending[i].owner&&pending[i].owner!==token)pending.splice(i,1);
+      checkpoint();
+    }
+  }
   function notify(text){
     clearTimeout(noteTimer);note.textContent=text;
     noteTimer=setTimeout(()=>note.textContent="",2600);
@@ -90,7 +129,7 @@
   }
   function spawn(effect,name,value,origin,unit){
     if(typeof effect==="string"&&effect.startsWith("assist:")){LiveAssists.request(effect.slice(7),name,origin=>spawn("shop:magnet",name,1,origin),unit);return}
-    LiveCues.play(effect,unit);
+    try{LiveCues.play(effect,unit)}catch{ /* iOS can suspend audio independently. */ }
     const p=state.player,z=state.viewZoom??ZOOM,w=canvas.width/z;
     if(effect==="fire"){
       for(let i=0;i<4;i++)FX.firework(canvas.width*(.25+i*.16),canvas.height*(.22+.11*(i%2)),FX.PASTEL);
@@ -98,6 +137,7 @@
     }
     if(effect==="enemy"||effect==="ice"){
       const waiting=state.waitingLiveEnemies??=[];
+      state.enemies=state.enemies.filter(e=>!e.liveMock||e.alive||e.defeated>0);
       const live=state.enemies.filter(e=>e.liveMock&&e.alive);
       if(live.length+waiting.length>=10){
         if(live.length)state.enemies=state.enemies.filter(e=>e!==live[0]);else waiting.shift();
@@ -105,7 +145,8 @@
       const side=p.x-state.camera<w/2?1:-1;
       const x=clamp(p.x+side*(145+Math.random()*90),state.camera+22,state.camera+w-52);
       const e=flyerEnemy(x,clamp(p.y-95-Math.random()*45,(state.cameraY??0)+24,(state.cameraY??0)+canvas.height/z-64),x-75,x+75);
-      e.id=Math.max(0,...state.enemies.map(e=>e.id??0),...waiting.map(e=>e.id))+1;
+      state.liveEnemyId=Math.max(state.liveEnemyId||0,...state.enemies.map(e=>e.id??0))+1;
+      e.id=state.liveEnemyId;
       e.gunCooldown=1;e.enemyKind=effect==="ice"?2:Math.floor(Math.random()*5);e.liveMock=true;e.giftSender=name;
       (Tutorial.active()?waiting:state.enemies).push(e);return;
     }
@@ -126,47 +167,132 @@
       const item=state.items.at(-1);item.type=effect;item.giftSender=name;item.delivery={fromX,fromY,x:target.x-14,y:target.y-28,t:0};
     }
   }
-  function syncRound(){if(lastState!==round()){lastState=round();reset()}}
-  function accept(e){
-    syncRound();
-    const now=performance.now();
+  // During a door wipe migrate only airborne deliveries. Already collected
+  // or grounded objects stay behind, and a new attempt gets a clean room.
+  window.liveDoorArrivals=old=>{
+    const z=state.viewZoom??ZOOM,fromX=state.camera+canvas.width/z+16,fromY=state.cameraY+canvas.height*.33/z;
+    for(const it of old.items)if(it.giftSender&&it.delivery?.t<1&&it.life>0){
+      const {x,y}=landing();
+      state.items.push({...it,x:fromX,y:fromY,delivery:{fromX,fromY,x:x-14,y:y-28,t:0}});
+    }
+    for(const c of old.coinItems)if(c.giftSender&&!c.taken&&c.throwAt!=null){
+      const {x,y}=landing();state.coinItems.push({...c,fromX,fromY,x:fromX,y:fromY,landX:x,landY:y-18,throwAt:performance.now()});
+    }
+  };
+  // Treat a recognised streak as a single show for effects; preserve the
+  // exact quantity of coins and consumables. Large bursts use small batches.
+  function queueGift(gift,e,wait){
+    const owner=wait?null:round(),effect=gift.effect;
+    const prev=pending.at(-1);
+    if(prev&&prev.owner===owner&&prev.name===e.name&&prev.effect===effect){
+      prev.left+=e.count;delete prev.batch;return true;
+    }
+    const same=pending.filter(j=>j.effect===effect&&j.owner===owner);
+    if(same.length>=burstLimit||pending.length>=maxPending){
+      const shared=same.at(-1);
+      if(shared){
+        if(shared.name!==e.name)shared.name="みんな";
+        shared.left+=e.count;delete shared.batch;return true;
+      }
+      // One extra slot per previously absent effect/owner pair (23 x 2).
+    }
+    pending.push({unit:e.unitCoins,owner,effect,name:e.name,left:e.count});return true;
+  }
+  // A successful clear may race the delivery tick. Transfer only parcels
+  // that have not landed or started. A manual retry still resets the round.
+  window.liveStageCleared=()=>{
+    if(state.liveHandedOff)return;
+    state.liveHandedOff=true;
+    for(const j of pending)if(j.owner===round())j.owner=null;
+    const carry=(effect,name,count=1,unitCoins=0)=>queueGift({effect},{name,count,unitCoins},true);
+    for(const it of state.items)if(it.giftSender&&it.delivery?.t<1&&it.life>0){
+      carry(it.type==="liveShop"?"shop:"+it.shopId:it.type==="power"?it.weaponPower:it.type,it.giftSender);
+    }
+    for(const c of state.coinItems)if(c.giftSender&&!c.taken&&c.throwAt!=null)carry("coin",c.giftSender,c.liveValue??1);
+    for(const j of state.liveActions?.queue??[])carry("assist:"+j.k,j.name,1,j.unit);
+    const a=state.liveActions?.active;
+    if(a?.k==="train"&&!a.dropped)carry("shop:magnet",a.name);
+    if(pending.length){interrupted=true;checkpoint()}
+  };
+  let banner;
+  function accept(raw){
+    const e={name:text(raw.name,18)||"視聴者",gift:text(raw.gift,48),count:countOf(raw.count),type:raw.type,
+      avatar:text(raw.avatar,1024),unitCoins:Math.max(0,Math.min(1000000,Number(raw.unitCoins)||0))};
     if(e.type==="comment"){
-      if(e.text) ViewerChat.enqueue(e);
-      if((e.text ?? "応援").trim()!=="応援"||!playing()||now<cheerAfter||now<giantUntil)return;
+      e.text=text(raw.text,300);if(!e.text)return;
+      ViewerChat.enqueue(e);
+      const now=performance.now();
+      if(e.text!=="応援"||!ready()||now<cheerAfter||window.liveGiant())return;
       cheerAfter=now+650;
-      if(++gauge===5){gauge=0;giantUntil=now+7000;notify("みんなの応援で巨大化！")}
+      if(++gauge===5){gauge=0;giantUntil=(state.playClock||0)+7;notify("みんなの応援で巨大化！")}
       meter.textContent="「応援」とコメントしてね　"+gauge+"/5";return;
     }
     if(e.type!=="gift")return;
-    const gift=byId.get(Number(e.giftId))??byName.get(normalize(e.gift));
-    const count=Math.max(1,Math.floor(Number(e.count)||1));
-    ViewerChat.enqueue({type:"gift",name:e.name,avatar:e.avatar,text:(gift?.label||e.gift||"ギフト")+" ×"+count+" を贈りました"});
-    if(!playing())showReceipt(e,gift);
-    const name=String(e.name||"視聴者").slice(0,18);
-    if(gift)pending.push({unit:Number(e.unitCoins)||0,owner:playing()?round():null,effect:gift.effect,name,left:Math.max(1,Math.floor(Number(e.count)||1))});
-
+    const gift=byId.get(Number(raw.giftId))??byName.get(normalize(e.gift));
+    const wait=!ready(), ok=gift&&queueGift(gift,e,wait);
+    if(wait&&ok){interrupted=true;wasReady=false}
+    const reason=!ok?"ありがとう！ お礼のみ":wait?"受取済み · 操作開始後にお届け":"";
+    if(reason){if(!banner)receiptBurst=0;receiptBurst++;banner=[e,gift,reason]}
+    ViewerChat.enqueue({...e,text:(gift?.label||e.gift||"ギフト")+" ×"+e.count+" を贈りました"});
   }
-  setInterval(()=>{
+  let lastEffect;
+  function tick(){
     syncRound();
-    if(!playing()||document.hidden||!pending.length)return;
-    for(let i=pending.length-1;i>=0;i--)if(pending[i].owner&&pending[i].owner!==round())pending.splice(i,1);
-    const pos=pending.findIndex(j=>!String(j.effect).startsWith("assist:")||LiveAssists.hasRoom(j.effect.slice(7)));
-    if(pos<0)return;
-    const job=pending[pos];job.owner=round();
-    const value=String(job.effect).startsWith("assist:")?job.left:job.effect==="coin"?Math.max(1,Math.ceil(job.left/20)):1;
-    spawn(job.effect,job.name,value,null,job.unit);
-    job.left-=value;if(job.left<=0)pending.splice(pos,1);
-  },180);
+    if(!ready()){
+      if(wasReady||pending.length)interrupted=true;
+      wasReady=false;renderStatus();return
+    }
+    if(!wasReady){
+      if(interrupted||pending.some(j=>!j.owner)){
+        safeUntil=(state.playClock||0)+2.5;
+        if(pending.length)notify("お届け開始！　"+pending.length+"件");
+        clearReceipt();
+      }
+      wasReady=true;interrupted=false;
+    }
+    renderStatus();
+    if(!pending.length)return;
+    const clock=state.playClock||0;
+    const canDeliver=j=>{
+      if(hazard(j.effect)&&(clock<safeUntil||clock<(state.liveHazardAfter||0)))return false;
+      if(j.effect==="enemy"||j.effect==="ice")return state.enemies.filter(e=>e.liveMock&&e.alive).length<10;
+      if(assist(j.effect))return LiveAssists.hasRoom(j.effect.slice(7));
+      if(j.effect==="coin"||j.effect==="fire"||hazard(j.effect))return true;
+      return roomForItems;
+    };
+    const roomForItems=state.items.filter(i=>i.giftSender).length<28;
+    let slot=pending.findIndex(j=>j.effect!==lastEffect&&canDeliver(j));
+    if(slot<0)slot=pending.findIndex(canDeliver);
+    if(slot<0)return;
+    const job=pending[slot],k=job.effect;
+    const repeatable=k==="coin"||k==="hp"||k==="manju"||k==="shop:bomb"||typeof k==="number"||k==="enemy"||k==="ice";
+    let value=k==="coin"?Math.min(job.left,job.batch??=Math.ceil(job.left/20)):repeatable?1:job.left;
+    if(k==="coin"){
+      state.coinItems=state.coinItems.filter(c=>!c.giftSender||!c.taken);
+      const active=state.coinItems.filter(c=>c.giftSender);
+      if(active.length>=24){
+        const c=active.find(c=>c.giftSender===job.name)||active.at(-1);
+        if(c.giftSender!==job.name)c.giftSender="みんな";
+        c.liveValue+=job.left;value=job.left;
+        const at=landing();c.x=c.landX=at.x;c.y=c.landY=at.y-18;
+      }else spawn(k,job.name,value,null,job.unit);
+    }else spawn(k,job.name,value,null,job.unit);
+    if(hazard(k))state.liveHazardAfter=clock+1.2;
+    lastEffect=k;job.left-=value;job.owner=round();pending.splice(slot,1);
+    if(job.left>0)pending.push(job);
+    renderStatus();checkpoint();
+  }
+  setInterval(tick,180);
   const delay=ms=>new Promise(r=>setTimeout(r,ms));
   async function json(url){
     const c=new AbortController(),timer=setTimeout(()=>c.abort(),8000);
     try{const r=await fetch(url,{cache:"no-store",signal:c.signal});if(!r.ok)throw Error();return await r.json()}
     finally{clearTimeout(timer)}
   }
-  document.addEventListener("visibilitychange",()=>{epoch++});
+  document.addEventListener("visibilitychange",()=>{epoch++;if(document.hidden){checkpoint();interrupted=true;wasReady=false}});
   window.liveFeedbackEndpoint=()=>endpoint?endpoint+"/feedback":"";
   async function poll(){
-    let failures=0, lastGift="";
+    let failures=0,restored=false;
     while(true){
       if(document.hidden){await delay(1200);continue}
       try{
@@ -174,29 +300,49 @@
           const runs=await json("https://api.github.com/repos/arsdavinci/pyon-p-adventure-live/deployments?environment="+environments.get(channel)+"&per_page=1");
           const d=runs[0],p=typeof d?.payload==="string"?JSON.parse(d.payload):d?.payload;
           if(!p||(p.room??"moonians0422")!==channel||Date.now()-Date.parse(d.created_at)>65*60000||!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(p.url))throw Error();
-          endpoint=p.url;seq=null;
+          endpoint=p.url;
         }
         const current=epoch;
-        const f=await json(endpoint+"/feed?after="+(seq??0));
+        const f=await json(endpoint+"/feed?after="+(seq??0)+"&session="+encodeURIComponent(session));
         if(document.hidden||current!==epoch)continue;
         if((f.room??"moonians0422")!==channel){endpoint="";throw Error("Wrong room")}
-        const incoming=f.events.findLast ? f.events.findLast(e=>e.type==="gift") : [...f.events].reverse().find(e=>e.type==="gift");
-        if(incoming)lastGift=" · #"+incoming.giftId;
-        status.textContent=f.status==="connected"?"LIVE接続中 💬"+(f.counts?.comment??0)+" 🎁"+(f.counts?.gift??0)+lastGift:f.status==="error"?"LIVE受信エラー":"配信待ち @"+channel;
-        if(seq===null||f.session!==session){
-          seq=0;session=f.session;
-          try{const saved=JSON.parse(sessionStorage.getItem(cursorKey));
-            if(saved?.session===session&&Date.now()-saved.time<120000)seq=saved.seq;
-            else for(const e of f.events)if(e.at<opened)seq=Math.max(seq,e.seq);
-          }catch{}
+        if(!Array.isArray(f.events)||typeof f.session!=="string"||!f.session||!Number.isSafeInteger(f.seq)||f.seq<0)throw Error("Malformed feed");
+        if(session&&session!==f.session&&seq>0&&!f.reset){
+          // Older relay may have filtered with the previous session’s high cursor.
+          seq=0;continue;
         }
-        for(const e of f.events)if(e.seq>seq){accept(e);seq=e.seq}
-        seq=Math.max(seq,f.seq);
-        try{sessionStorage.setItem(cursorKey,JSON.stringify({session,seq,time:Date.now()}))}catch{}
+        syncRound();
+        const newSession=session!==f.session;
+        if(seq===null||newSession){
+          const first=!session;seq=0;session=f.session;
+          if(first){
+            let saved;try{saved=JSON.parse(sessionStorage.getItem(cursorKey))}catch{}
+            if(saved?.session===session&&Date.now()-saved.time<120000&&Number.isSafeInteger(saved.seq)&&saved.seq>=0&&saved.seq<=f.seq){
+              seq=saved.seq;
+              if(Array.isArray(saved.jobs))for(const row of saved.jobs.slice(0,maxPending+catalog.length*2+28)){
+                if(!Array.isArray(row))continue;
+                const [name,left,unit,effect]=row;
+                if((effect==="shop:magnet"||catalog.some(g=>g[0]===effect))&&Number.isSafeInteger(left)&&left>0)pending.push({owner:null,effect,name:text(name,18)||"視聴者",left,unit:Number(unit)||0});
+              }
+            }else for(const e of f.events)if(e&&Number.isSafeInteger(e.seq)&&e.seq<=f.seq&&e.at<opened)seq=Math.max(seq,e.seq);
+          }
+        }
+        if(f.seq<seq)throw Error("Outdated feed");
+        const before=seq;
+        for(const e of f.events.filter(e=>e&&Number.isSafeInteger(e.seq)&&e.seq>seq&&e.seq<=f.seq).sort((a,b)=>a.seq-b.seq)){
+          if(e.seq<=seq)continue;
+          try{accept(e)}catch{console.warn("Skipped invalid LIVE event",e.seq)}
+          seq=e.seq;
+        }
+        seq=f.seq;
+        if(!restored||newSession||seq!==before||failures){checkpoint();restored=true}
+        if(banner){showReceipt(...banner);banner=null}
+        connection=f.status==="connected"?"LIVE接続中 💬"+(f.counts?.comment??0)+" 🎁"+(f.counts?.gift??0):f.status==="error"?"LIVE受信エラー":"配信待ち @"+channel;
+        renderStatus();
         failures=0;await delay(1100);
       }catch{
-        status.textContent="LIVE未接続 @"+channel;
-        if(++failures>=3){endpoint="";seq=null;failures=0}
+        connection="LIVE未接続 @"+channel;renderStatus();
+        if(++failures>=3){endpoint="";failures=0}
         await delay(endpoint?3500:10000);
       }
     }

@@ -2975,6 +2975,8 @@ function enterArea(to, spawnX) {
       const previousRoom=state;
       courses[currentCourse] = areas[to];
       state = newState();
+      state.playClock=previousRoom.playClock??0;
+      state.liveHazardAfter=previousRoom.liveHazardAfter;
       state.liveRound=previousRoom.liveRound??(previousRoom.liveRound={});
       if(previousRoom.liveActions){
         const {queue,prankRest}=previousRoom.liveActions;
@@ -3027,6 +3029,7 @@ function enterArea(to, spawnX) {
       p.grounded = true;
       p.invincible = 0.6;
       updateCamera(0, true);
+      window.liveDoorArrivals?.(previousRoom);
       const departingAssist=previousRoom.liveActions?.active;
       if(departingAssist?.k==="train"&&!departingAssist.dropped)departingAssist.drop();
       lastTime = performance.now();
@@ -3048,7 +3051,7 @@ function updateDoors() {
     // 扉から出てきた直後は、↑をいったんはなすまで入れない（すぐもどってしまわないように）
     if (state.doorHold) continue;
     if (!up || !(p.grounded || p.swimming)) continue;
-    if (d.needsClear && state.enemies.some(e => e.alive && !e.boss)) {
+    if (d.needsClear && state.enemies.some(e => e.alive && !e.boss && !e.liveMock)) {
       if ((state.gimmickHint ?? 0) <= 0) {
         state.gimmickHint = 2.2;
         FX.floater(d.x + d.w / 2, d.y - 20, language === "ja" ? "てきを ぜんぶ たおそう！" : "Defeat every enemy!", { color: "#ffffff", stroke: "#ff5f9e", size: 22, life: 1.3 });
@@ -3102,7 +3105,7 @@ function drawDoors() {
   const t = performance.now() / 1000;
   for (const d of level.doors ?? []) {
     // 扉の絵（assets/door-*.png）があれば使う。カギを開けると、ふつうの扉の絵に変わる
-    const shut = d.locked || (d.needsClear && state.enemies.some(e => e.alive && !e.boss));
+    const shut = d.locked || (d.needsClear && state.enemies.some(e => e.alive && !e.boss && !e.liveMock));
     const art = doorArt[shut ? "locked" : d.bonus || d.shop ? "bonus" : d.exit ? "portal" : "back"];
     if (d.shop) {
       // よろず屋の看板
@@ -3125,7 +3128,7 @@ function drawDoors() {
     }
     // 「敵を全部たおす」部屋の出口には、のこりの数を出す（あと何体かわかるように）
     if (d.needsClear) {
-      const left = state.enemies.filter(e => e.alive && !e.boss).length;
+      const left = state.enemies.filter(e => e.alive && !e.boss && !e.liveMock).length;
       ctx.save();
       ctx.font = `900 20px ${FX.FONT}`;
       const label = left > 0 ? (language === "ja" ? `のこり ${left} たい` : `${left} left`) : (language === "ja" ? "とびら オープン！" : "Door open!");
@@ -8475,6 +8478,17 @@ function spawnWeaponDrop(x, y, weaponPower, fresh = false) {
   });
 }
 
+function thankSender(gift) {
+  if (!gift.giftSender || (state.playClock || 0) < (state.nextGiftThanks || 0)) return;
+  state.nextGiftThanks = (state.playClock || 0) + 3;
+  const name = Array.from(gift.giftSender).slice(0, 8).join("");
+  const who = name === "みんな" ? name : name + "さん";
+  const z = state.viewZoom ?? ZOOM;
+  const x = clamp(gift.x, state.camera + 122, state.camera + canvas.width / z - 122);
+  FX.floater(x, Math.max(state.cameraY + 52, gift.y - 76), who + "、ありがとう！",
+    {color:"#fff2fa",stroke:"#873874",size:14,life:1.25,vy:-30});
+}
+
 function updateItems(dt) {
   const underwater = isUnderwaterStage();
   for (const item of state.items) {
@@ -8501,6 +8515,7 @@ function updateItems(dt) {
         }else if(item.type==="power"){if(addWeaponStock(item.weaponPower))item.life=0}
         else if(item.type==="manju"){stashBudouManju(item);item.life=0}
         else if(item.type==="hp"){state.lives=Math.min(MAX_LIVES,state.lives+1);state.hp=MAX_HP;playSfx("snackStar",item.x);FX.starGet(item.x,item.y);item.life=0}
+        if(item.life===0)thankSender(item);
       }
       continue;
     }
@@ -8625,7 +8640,7 @@ function collectCoins() {
   const p = state.player;
   for (const c of state.coinItems) {
     if (c.taken) continue;
-    if(c.throwAt){
+    if(c.throwAt!=null){
       const t=Math.min(1,(performance.now()-c.throwAt)/900);
       c.x=c.fromX+(c.landX-c.fromX)*t;
       c.y=c.fromY+(c.landY-c.fromY)*t-100*Math.sin(Math.PI*t);
@@ -8637,9 +8652,11 @@ function collectCoins() {
     const nearY = p.y < c.y + reach && p.y + p.h > c.y - reach;
     if (nearX && nearY) {
       c.taken = true;
-      state.coinTotal += 1;
-      state.kakiTotal += c.liveValue??1;
-      state.score += 10;
+      const amount=c.liveValue??1;
+      state.coinTotal+=amount;
+      state.kakiTotal+=amount;
+      state.score+=10*amount;
+      thankSender(c);
       playSfx("pickup", c.x);
       FX.coin(c.x, c.y);
     }
@@ -9012,6 +9029,7 @@ function checkGoal() {
 }
 
 function nextCourse() {
+  window.liveStageCleared?.();
   const oldWorld = courses[currentCourse]?.worldIndex ?? 0;
   const clearedCourse = currentCourse;
   completedCourses.add(currentCourse);
@@ -13984,7 +14002,7 @@ function drawCoins(t) {
     if (c.taken) continue;
     const y = c.y + Math.sin(t * 5 + c.bob) * 4;
     drawKakipi(c.x, y, c.type);
-    if(c.giftSender)drawGiftSender({giftSender:c.giftSender,x:c.x-14,y:y-10,w:28});
+    if(c.giftSender)drawGiftSender({giftSender:c.giftSender+(c.liveValue>1?" ×"+c.liveValue:""),x:c.x-14,y:y-10,w:28});
   }
   for (const s of state.starItems) {
     if (s.taken) continue;

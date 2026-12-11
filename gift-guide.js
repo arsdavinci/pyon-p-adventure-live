@@ -6,7 +6,10 @@
   // Derive emphasis from the rendered position, including while a finger seeks the loop.
   const cards = [...track.querySelectorAll("li")];
   let emphasized = new Set();
-  const updateEmphasis = () => {
+  let lastPaint=-Infinity;
+  const updateEmphasis = now => {
+    if(document.hidden||(!drag&&now-lastPaint<32)){requestAnimationFrame(updateEmphasis);return}
+    lastPaint=now;
     const view = viewport.getBoundingClientRect();
     const strip = track.getBoundingClientRect();
     const step = strip.width / cards.length;

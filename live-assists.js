@@ -7,9 +7,9 @@ const LiveAssists=(()=>{
   const view=()=>{const z=state.viewZoom??ZOOM;return {l:state.camera,r:state.camera+canvas.width/z,t:state.cameraY,b:state.cameraY+canvas.height/z}};
   function targets(boss=false){const v=view();return state.enemies.filter(e=>e.alive&&(!e.boss||(boss&&state.bossIntroPlayed&&state.mode==="playing"))&&!e.tutorialHidden&&!e.liveHold&&e.x<v.r&&e.x+e.w>v.l&&e.y<v.b&&feet(e)>v.t)}
   const floats=(x,y,s)=>FX.floater(x,y,s,{color:"#fff3bc",stroke:"#543565",size:15,life:1.5});
-  const hasRoom=k=>(state.liveActions?.queue??[]).filter(j=>j.k===k).length<20;
+  const hasRoom=k=>(state.liveActions?.queue??[]).filter(j=>j.k===k).length<4;
   function request(k,name,drop,unit){const a=state.liveActions??={queue:[],active:null,gap:0};
-    a.queue.push({k,name,drop,unit});
+    a.queue.push({k,name,drop,unit});a.scanDelay=0;
     if(LiveTeam.eligible(k)===false)LiveTeam.hint("連携を受付　次の対応する技で発動します","Team gift ready for the next matching move");}
   function update(dt){
     const a=state.liveActions;if(!a||Tutorial.active())return;
@@ -17,13 +17,16 @@ const LiveAssists=(()=>{
     a.prankRest=Math.max(0,(a.prankRest||0)-dt);
     if(!a.active){
       if((a.gap-=dt)>0||!a.queue.length)return;
+      const opening=state.teamPlay?.opening;
+      if(a.scanDelay>0&&(a.scanDelay-=dt)>0&&a.lastOpening===opening)return;
+      a.lastOpening=opening;
       const normal=targets(),withBoss=targets(true);
       const slot=a.queue.findIndex(j=>{
         if(["slow","storm"].includes(j.k)&&a.prankRest)return false;
         const chance=LiveTeam.eligible(j.k);if(chance!==null)return chance;
         if(j.k==="zap")return withBoss.length>0;
         return !["punch","fish"].includes(j.k)||normal.length>0;
-      });if(slot<0)return;
+      });if(slot<0){a.scanDelay=.12;return}
       const j=a.queue[slot],e=(j.k==="zap"?withBoss:normal).sort((a,b)=>Math.abs(center(a)-center(p))-Math.abs(center(b)-center(p)))[0];
       a.queue.splice(slot,1);const x=e?center(e):clamp(center(p)+95,v.l+28,v.r-28), y=e?e.y:p.y;
       Object.assign(j,{t:0,x,y,e,startY:y,lastX:v.l-90,touched:new Set()});
@@ -33,7 +36,7 @@ const LiveAssists=(()=>{
       LiveTeam.start(j);
       if(!j.team&&j.k==="fish")LiveTeam.hint("釣り上げた敵の星を撃って！","Shoot the star on the lifted enemy!");
       if(!j.team&&j.k==="train")LiveTeam.hint("ジャンプで列車の屋根に乗れます","Jump onto the train roof!");
-      a.active=j;LiveCues.play("assist:"+j.k,j.unit);
+      a.active=j;window.liveAssistStarted?.();try{LiveCues.play("assist:"+j.k,j.unit)}catch{ /* Safari audio may be interrupted. */ }
     }
     const j=a.active,e=j.e;j.t+=dt;LiveTeam.attach(j,dt);const u=Math.min(1,j.t/j.end);
     if(j.k==="train"){

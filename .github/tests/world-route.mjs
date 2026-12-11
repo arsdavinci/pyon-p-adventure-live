@@ -18,7 +18,7 @@ if(!courses[currentCourse].bossStage){
  keys.add("ArrowRight");keys.add("KeyX");for(let f=0;f<48&&state.mode==="playing";f++){if(f%48<18)keys.add("Space");else keys.delete("Space");update(1/60);inputFrames++}keys.clear();draw();check(state.mode==="playing","control");
  if(level.flag.x>=0){p.x=level.flag.x;p.y=level.flag.y+34;checkGoal();break}
  const d=level.doors.find(d=>d.to===(courses[currentCourse].areaNo??0)+1);check(d,"door");
- if(d.needsClear)for(const e of state.enemies)if(e.alive)damageEnemy(e,999,true);
+ if(d.needsClear){for(const e of state.enemies)if(e.alive)damageEnemy(e,999,true);state.enemies.push({...flyerEnemy(180,120,130,210),liveMock:true})}
  if(d.locked){for(const k of state.keyItems){if(!k.taken){p.x=k.x;p.y=k.y;Gimmick.update(.016)}}check(state.keys>0,"key unavailable");}
  p.x=d.x+10;p.y=d.y+24;p.grounded=true;state.doorHold=false;keys.add("ArrowUp");updateDoors();updateDoors();keys.clear();stepFX();check(courses[currentCourse].areaNo===d.to,"door transition");totalDoors++}
 }else{

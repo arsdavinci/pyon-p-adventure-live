@@ -109,8 +109,12 @@ async def feed(request):
         after = int(request.query.get("after",seq))
     except ValueError:
         raise web.HTTPBadRequest()
-    events = [e for e in history if e["seq"]>after and time.time()*1000-e["at"]<120000]
-    return web.json_response(dict(room=room,session=session,seq=seq,status=status,events=events,counts=counts,reason=last_error),
+    reset = bool(request.query.get("session") and request.query["session"] != session)
+    if reset:
+        after = 0
+    cutoff = int(time.time()*1000)-120000
+    events = [e for e in history if e["seq"]>after and e["at"]>cutoff] if after < seq else []
+    return web.json_response(dict(room=room,session=session,seq=seq,reset=reset,status=status,events=events,counts=counts,reason=last_error),
         headers={"Access-Control-Allow-Origin":"https://arsdavinci.github.io","Cache-Control":"no-store"})
 
 async def main():
