@@ -13,7 +13,7 @@ for(let i=0;i<80;i++){await wait(150);if(await ev("!!document.querySelector('.fa
 await ev("startDirectCourse(0);Tutorial.reset();updateHud()");assert.equal(await ev('calls.length'),0);
 await ev("document.querySelector('.face-switch').click()");
 for(let i=0;i<100;i++){await wait(200);if(await ev("!document.querySelector('.face-screen canvas').hidden"))break}
-console.log(await ev("({calls:calls.length,ready:document.querySelector('video').readyState,cam:!!document.querySelector('.cam-active'),beauty:document.querySelector('.face-filter').textContent,note:document.querySelector('.face-notice').textContent,mode:document.body.dataset.gameMode})"));
+console.log(await ev("({calls:calls.length,ready:document.querySelector('video').readyState,cam:!!document.querySelector('.cam-active'),note:document.querySelector('.face-notice').textContent,mode:document.body.dataset.gameMode})"));
 assert(await ev("!!document.querySelector('.cam-active')&&!document.querySelector('.face-screen canvas').hidden&&calls[0].audio===false"));
 assert(await ev("document.querySelector('.comm-chat').getBoundingClientRect().right<=document.querySelector('.face-dock').getBoundingClientRect().left+1"));
 if(process.argv[4]){
@@ -21,8 +21,8 @@ if(process.argv[4]){
  const shot=await call("Page.captureScreenshot",{format:"png",clip,captureBeyondViewport:true});
  (await import("node:fs")).writeFileSync(process.argv[4],Buffer.from(shot.data,"base64"));
 }
-await ev("document.querySelector('.face-filter').click()");assert(await ev("document.querySelector('.face-screen canvas').hidden"));
+assert(await ev("document.querySelectorAll('.face-dock button').length===1"));
 await ev("document.querySelector('.face-switch').click();clearInterval(ct)");assert(await ev("fake.getTracks().every(t=>t.readyState==='ended')&&!document.querySelector('.cam-active')"));
 await ev("window.deny=true;document.querySelector('.face-switch').click()");await wait(200);assert(await ev("document.querySelector('.face-notice').textContent.includes('許可')&&!document.querySelector('.cam-active')"));
-console.log('Default off, audio excluded, detected face render, layout, beauty off, track stop and denial passed');ws.close()
+console.log('Default off, audio excluded, detected face render, layout, automatic beauty without controls, track stop and denial passed');ws.close()
 }finally{await fetch(base+'/json/close/'+tab.id)}

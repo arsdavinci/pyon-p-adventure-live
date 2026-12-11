@@ -1,7 +1,7 @@
 (()=>{
  const panel=document.querySelector("#commPanel"),dock=document.createElement("div");
- dock.className="face-dock";dock.innerHTML='<button type="button" class="face-switch" aria-pressed="false" aria-label="顔カメラをオンにする">📷 OFF</button><div class="face-screen" hidden><video muted playsinline autoplay disablepictureinpicture></video><canvas hidden></canvas><button type="button" class="face-filter" aria-pressed="true">加工 ON</button></div>';
- panel.append(dock);const toggle=dock.querySelector(".face-switch"),screen=dock.querySelector(".face-screen"),video=screen.querySelector("video"),out=screen.querySelector("canvas"),filter=screen.querySelector("button");
+ dock.className="face-dock";dock.innerHTML='<button type="button" class="face-switch" aria-pressed="false" aria-label="顔カメラをオンにする">📷 OFF</button><div class="face-screen" hidden><video muted playsinline autoplay disablepictureinpicture></video><canvas hidden></canvas></div>';
+ panel.append(dock);const toggle=dock.querySelector(".face-switch"),screen=dock.querySelector(".face-screen"),video=screen.querySelector("video"),out=screen.querySelector("canvas");
  const note=document.createElement("div");note.className="face-notice";note.setAttribute("role","status");document.body.append(note);
  let noticeTimer;function say(s){note.textContent=s;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>note.textContent="",4200)}
  const src=document.createElement("canvas");let w=144,h=180;src.width=out.width=w;src.height=out.height=h;
@@ -10,7 +10,7 @@
   if(!window.faceapi)await new Promise((ok,no)=>{const s=document.createElement("script");s.src="assets/live-face/face-api.min.js";s.onload=ok;s.onerror=()=>{s.remove();no(Error())};document.head.append(s)});
   await Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri("assets/live-face"),faceapi.nets.faceLandmark68TinyNet.loadFromUri("assets/live-face")]);loaded=true
  })().catch(e=>{model=null;throw e});return model}
- function filterState(on){beauty=on;pts=null;out.hidden=true;filter.textContent="加工 "+(on?"ON":"OFF");filter.setAttribute("aria-pressed",String(on));
+ function filterState(on){beauty=on;pts=null;out.hidden=true;
  if(on&&stream){const id=epoch;models().catch(()=>{if(id===epoch&&beauty){filterState(false);say("加工を読み込めませんでした。通常映像を表示します。")}})}}
  function stop(){epoch++;busy=false;cancelAnimationFrame(frame);stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;pts=null;out.hidden=true;screen.hidden=true;panel.classList.remove("cam-active");toggle.textContent="📷 OFF";toggle.setAttribute("aria-pressed","false");toggle.setAttribute("aria-label","顔カメラをオンにする")}
  async function start(){const id=++epoch;busy=true;toggle.textContent="取消";
@@ -19,7 +19,7 @@
  if(id!==epoch){media.getTracks().forEach(t=>t.stop());return}
  stream=media;panel.classList.add("cam-active");video.muted=true;screen.hidden=false;video.srcObject=media;
  media.getVideoTracks()[0].addEventListener("ended",()=>{if(id===epoch){stop();say("カメラが停止しました。")}}, {once:true});
- await video.play();if(id!==epoch)return;busy=false;toggle.textContent="📷 ON";toggle.setAttribute("aria-pressed","true");toggle.setAttribute("aria-label","顔カメラをオフにする");filterState(beauty);frame=requestAnimationFrame(draw)
+ await video.play();if(id!==epoch)return;busy=false;toggle.textContent="📷 ON";toggle.setAttribute("aria-pressed","true");toggle.setAttribute("aria-label","顔カメラをオフにする");filterState(true);frame=requestAnimationFrame(draw)
  }catch(e){if(id!==epoch)return;stop();say(e.name==="NotAllowedError"?"カメラが許可されていません。Safariのサイト設定を確認してください。":"カメラを開けません。Safariのカメラ権限と、ほかのアプリのカメラ使用を確認してください。")}}
  function draw(now){if(!stream)return;frame=requestAnimationFrame(draw);
  if(!beauty||!loaded||video.readyState<2||now-last<80)return;last=now;
@@ -43,7 +43,6 @@
  oc.putImageData(dst,0,0);out.hidden=false
  }
  toggle.addEventListener("click",()=>{if(stream||busy)stop();else start()});
- filter.addEventListener("click",()=>filterState(!beauty));
  window.addEventListener("pagehide",stop);document.addEventListener("visibilitychange",()=>{if(document.hidden)stop()});
  new MutationObserver(()=>{if((stream||busy)&&(!panel.offsetHeight||getComputedStyle(panel).opacity==="0"))stop()}).observe(document.body,{attributes:true,attributeFilter:["data-game-mode","data-layout","data-orient","data-comm"]});
 })();
