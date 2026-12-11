@@ -10,6 +10,7 @@ const LiveTeam=(()=>{
     ["fish","ring","rod","大渦の間に、金魚ロボがしっぽの真珠を釣り上げます。","光る真珠を撃つと殻が開きます。その間に攻撃してください。","The fishing robot lifts a pearl during the vortex.","Shoot the pearl, then fire into the open shell."],
     ["zap","stream","blue-bolt","青い稲妻が当たると、追いかけてくる大泡が金色になります。","金色の泡を撃って、クイーンに打ち返してください。","Blue lightning turns the chasing bubble gold.","Shoot it to send it back at the queen."]
   ];
+  const names={punch:["ボクシンググローブ","Boxing Gloves"],train:["列車","Train"],storm:["赤い稲妻","Red Lightning"],fish:["クリスタルロッド","Crystal Rod"],zap:["青い稲妻","Blue Lightning"]};
   const rows=k=>k===3?pairs.slice(3):pairs.slice(k,k+1);
   function firstTips(){if(Story.data.seen.liveTeamBasics)return [];Story.data.seen.liveTeamBasics=true;Story.persist();return [
     ["yana","視聴者と連携できます。金魚ロボが敵を釣り上げたら、星を撃ってみてください。","Shoot the star on an enemy that the fishing robot lifts."],
@@ -21,14 +22,16 @@ const LiveTeam=(()=>{
   function brief(e){return e&&e.bossKind>=0&&e.bossKind<4&&!Story.data.seen["liveTeamBoss"+e.bossKind]?rows(e.bossKind):[]}
   function finishBrief(e){Story.data.seen["liveTeamBoss"+e.bossKind]=true;Story.persist()}
   function drawBrief(row,page,count){
-    const W=canvas.width,H=canvas.height,ja=language==="ja",x=W*.09,y=H*.24,w=W*.82,h=H*.52;
+    const W=canvas.width,H=canvas.height,ja=language==="ja",x=W*.057,y=H*.13,w=W*.886,h=H*.74;
     ctx.save();ctx.fillStyle="#20142b99";ctx.fillRect(0,0,W,H);ctx.fillStyle="#fff6fe";ctx.strokeStyle="#a980cb";ctx.lineWidth=4;ctx.beginPath();ctx.roundRect(x,y,w,h,22);ctx.fill();ctx.stroke();
     if(typeof Handheld!=="undefined"&&Handheld.active()&&Handheld.commOn())Story.talkBox({key:"liveTeamBrief:"+row[0],name:ja?"ヤナビス":"Yanabisu",color:"#995caa",text:row[ja?4:6],done:true});
     const font=(n,c)=>{ctx.font="bold "+n+"px "+FX.FONT;ctx.fillStyle=c;ctx.textAlign="left";ctx.textBaseline="middle"};
     if(pics.yana.naturalWidth)ctx.drawImage(pics.yana,x+18,y+12,62,62);
     font(31,"#734987");ctx.fillText((ja?"ヤナビス　連携の作戦":"Yanabisu · Team tactic")+(count>1?"   "+(page+1)+"/"+count:""),x+90,y+43,w-115);
-    const img=pics[row[2]];if(img.naturalWidth)ctx.drawImage(img,x+25,y+h*.36,80,80);
-    font(33,"#573e66");ctx.fillText(row[ja?3:5],x+119,y+h*.42,w-145);font(33,"#3c3453");ctx.fillText(row[ja?4:6],x+119,y+h*.62,w-145);
+    const img=pics[row[2]];if(img.naturalWidth)ctx.drawImage(img,x+30,y+h*.245,95,95);
+    const band=(yy,t,fill)=>{font(27,"#543257");const bw=ctx.measureText(t).width+36;ctx.fillStyle=fill;ctx.beginPath();ctx.roundRect(x+145,yy-24,bw,43,18);ctx.fill();ctx.fillStyle="#482c51";ctx.fillText(t,x+163,yy-1)};
+    band(y+h*.255,(ja?"視聴者　":"Viewer · ")+names[row[0]][ja?0:1],"#f8daef");font(35,"#573e66");ctx.fillText(row[ja?3:5],x+145,y+h*.385,w-171);
+    band(y+h*.55,ja?"ぴょんぴー":"Pyon-P","#cfecff");font(35,"#3c3453");ctx.fillText(row[ja?4:6],x+145,y+h*.69,w-171);
     font(24,"#795989");ctx.fillText(ja?"A またはタップで次へ   ·   通常の攻撃でも倒せます":"A or tap to continue   ·   Regular attacks also work",x+28,y+h-28,w-54);ctx.restore()
   }
   function prefer(e,action){const k=e.bossKind;if(k<0||k>3)return action;
