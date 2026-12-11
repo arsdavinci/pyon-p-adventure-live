@@ -32,6 +32,47 @@
   };
   requestAnimationFrame(updateEmphasis);
 
+  const descriptions={
+    "バラ":"ステージにコインが1枚飛んでくるよ。拾ってよろず屋でのお買い物に使おう。",
+    "びっくりした魚":"どの星の敵が来るかはお楽しみ。新しい敵が1体、ぴょんぴーの近くに現れるよ。",
+    "いちごチョコ":"拾うとおやつをストック。ピンチのときに使えばライフもHPも満タンに！",
+    "ハートミー":"星を拾うとライフが1つ増えて、HPも満タンに。ボス戦の応援にぴったり。",
+    "フィンガーハート":"爆弾を1個届けるよ。拾って投げると、爆風で敵をまとめて攻撃できるよ。",
+    "雪うさぎ":"氷の星から敵が1体やってくるよ。味方のうさぎだと思って近づかないでね。",
+    "テンポフルート":"月の二連銃が飛んでくるよ。拾って装備し、続けて弾を撃とう。",
+    "コーギー":"拾うと、ダメージを受けたあとの無敵時間が2倍に。囲まれたらその間に逃げよう。",
+    "マネーガン":"レベル3の光線銃をお届け。地面に落ちた銃を拾って敵を狙おう。",
+    "列車":"列車が走り抜けて敵を攻撃！ 後ろの車両から落ちた磁石を拾うと、近くのコインが寄ってくるよ。",
+    "青い稲妻":"近くの敵を狙って雷が落ちるよ。ボス戦でも、逃げながら攻撃を手伝ってもらえる！",
+    "ボクシンググローブ":"グローブが敵を空中に打ち上げるよ。浮いている間に撃てば、送り主とコンビ攻撃！",
+    "クリスタルロッド":"雲に乗った金魚ロボが敵を一本釣り。敵がぶら下がっている間に下を通り抜けよう。",
+    "スノーブルーム":"敵のところに約4秒間、乗れる氷ができるよ。溶ける前に踏み台にしてジャンプ！",
+    "赤い稲妻":"ぴょんぴーを狙うおじゃま雷。足元に印が出たら離れて！ 敵を誘い込めば当て返せるよ。",
+    "スローモーション":"約2.4秒、ぴょんぴーの横移動がゆっくりに。ジャンプや攻撃はそのまま使えるよ。",
+    "銀河":"星のブーメランが届くよ。拾って装備し、離れた敵に投げて攻撃しよう。",
+    "幕開けの花火":"パステルの花火が画面に咲くよ。ステージクリアやナイスプレイのお祝いに！",
+    "メリークリスマス":"この靴を履けば、空中でもう一度ジャンプできるよ。高い足場や深い穴に挑もう。",
+    "ホワイトウルフ":"月の最強銃をお届け。地面に落ちたら拾って、手ごわい敵との戦いに使おう。",
+    "ライトオン":"メカに乗れる装備が届くよ。装備すると攻撃を受けてもダメージが小さくなる！",
+    "熱狂スタジアム":"この靴を履くと、敵を上から踏んでダメージを与えられるよ。",
+    "FESTバース":"戦闘機に変身できる装備が届くよ。拾って乗り込み、空から攻撃しよう。"
+  };
+  const tip=document.createElement("aside");tip.className="gift-help";tip.hidden=true;
+  tip.setAttribute("role","tooltip");
+  function showHelp(){
+    if(!drag||drag.moved||!drag.card||!tip.hidden)return;
+    const icon=drag.card.querySelector(".giftIcon"),gift=icon.alt;
+    const title=document.createElement("strong"),body=document.createElement("span");
+    title.textContent=gift+" → "+drag.card.lastElementChild.textContent;body.textContent=descriptions[gift];
+    tip.replaceChildren(icon.cloneNode(),title,body);
+    (document.fullscreenElement||document.body).append(tip);tip.hidden=false;
+    const r=viewport.getBoundingClientRect(),box=tip.getBoundingClientRect();
+    tip.style.left=Math.max(6,Math.min(innerWidth-box.width-6,drag.x-box.width/2))+"px";
+    tip.style.top=Math.max(6,Math.min(innerHeight-box.height-6,r.top>=box.height+10?r.top-box.height-7:r.bottom+7))+"px";
+  }
+  for(const c of cards){c.removeAttribute("title");c.setAttribute("aria-label",c.querySelector(".giftIcon").alt+"、"+c.lastElementChild.textContent+"。長押しで説明");}
+  viewport.addEventListener("contextmenu",e=>e.preventDefault());
+  viewport.addEventListener("dragstart",e=>e.preventDefault());
   viewport.addEventListener("pointerdown", event => {
     if (drag || event.button !== 0) return;
     const loop = track.getAnimations().find(animation => animation.animationName === "giftRoll");
@@ -41,24 +82,32 @@
     const startTime = Number(loop.currentTime) || 0;
     loop.pause();
     loop.currentTime = startTime;
-    drag = { id: event.pointerId, x: event.clientX, startTime, width, duration, loop };
+    drag = { id: event.pointerId, x: event.clientX, y:event.clientY, card:event.target.closest("li"), moved:false, startTime, width, duration, loop };
+    drag.timer=setTimeout(showHelp,420);
+    if(event.pointerType!=="mouse"&&event.pressure>.75)showHelp();
     viewport.setPointerCapture(event.pointerId);
     event.preventDefault();
   });
 
   viewport.addEventListener("pointermove", event => {
     if (event.pointerId !== drag?.id) return;
+    if(!drag.moved){
+      if(Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<9){if(event.pointerType!=="mouse"&&event.pressure>.75)showHelp();return}
+      drag.moved=true;clearTimeout(drag.timer);tip.hidden=true;
+    }
     const time = drag.startTime + (drag.x - event.clientX) * drag.duration / drag.width;
     drag.loop.currentTime = ((time % drag.duration) + drag.duration) % drag.duration;
   });
 
   function resume(event) {
     if (!drag || (event.pointerId != null && event.pointerId !== drag.id)) return;
-    drag.loop.play();
+    clearTimeout(drag.timer);tip.hidden=true;drag.loop.play();
     drag = null;
   }
   for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
     viewport.addEventListener(type, resume);
   }
   window.addEventListener("blur", resume);
+  window.addEventListener("pagehide",resume);
+  document.addEventListener("visibilitychange",e=>{if(document.hidden)resume(e)});
 })();

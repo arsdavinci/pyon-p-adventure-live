@@ -2555,3 +2555,7 @@ body[data-layout="handheld"][data-orient="port"] .guideTrack .burst { font-size:
 .live-chat-line.gift-line .live-chat-balloon{background:rgba(255,243,203,.8)}
 .live-chat-line.gift-line .live-chat-balloon:before{border-right-color:rgba(255,243,203,.8)}
 .live-chat-line.gift-line strong:before{content:"🎁 ";font-size:.95em}
+
+.guideWindow{-webkit-touch-callout:none}
+.gift-help{position:fixed;z-index:2147483600;pointer-events:none;box-sizing:border-box;width:min(305px,calc(100vw - 12px));display:grid;grid-template-columns:40px 1fr;gap:3px 9px;align-items:center;padding:11px 13px;color:#fff5ff;background:#322840f7;border:1px solid #cdb5ec;border-radius:14px;box-shadow:0 4px 15px #26193655;font:500 13px/1.5 system-ui,sans-serif;text-align:left}
+.gift-help[hidden]{display:none}.gift-help img{width:40px;height:40px;object-fit:contain;grid-row:span 2}.gift-help strong{color:#ffe5ae;font-size:14px}.gift-help span{grid-column:2}
