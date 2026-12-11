@@ -20,9 +20,16 @@
   }
   // Verified against Japanese gift listings. TikTok spells the fish "Suprised Fish".
   const catalog=[
+    ["assist:zap", "blue-bolt", [59511], "青い稲妻", "Blue Lightning"],
+    ["assist:punch", "boxing", [6007], "ボクシンググローブ", "Boxing Gloves"],
+    ["assist:fish", "rod", [973132], "クリスタルロッド", "Crystal Rod"],
+    ["assist:freeze", "frost", [54566], "スノーブルーム", "Snow Bloom"],
+    ["assist:storm", "red-bolt", [59313, 8419], "赤い稲妻", "Red Lightning"],
+    ["assist:slow", "snail", [19448], "スローモーション", "Slow motion"],
+
     ["shop:bomb", "finger-heart", [5487], "フィンガーハート", "Finger Heart"],
     ["shop:cushion", "corgi", [6267], "コーギー", "Corgi"],
-    ["shop:magnet", "train", [5978], "列車", "Train", "電車"],
+    ["assist:train", "train", [5978], "列車", "Train", "電車"],
     ["shop:double", "happy-holidays", [6099], "メリークリスマス", "Happy Holidays"],
     ["shop:boots", "stadium", [105817], "熱狂スタジアム", "Stadium"],
     ["coin","rose",[5655],"バラ","Rose"],
@@ -69,7 +76,8 @@
     }
     return {x:center,y:p.y+p.h};
   }
-  function spawn(effect,name,value){
+  function spawn(effect,name,value,origin){
+    if(typeof effect==="string"&&effect.startsWith("assist:")){LiveAssists.request(effect.slice(7),name,()=>spawn("shop:magnet",name,1,{x:state.camera+canvas.width/(state.viewZoom??ZOOM)-30,y:state.player.y}));return}
     const p=state.player,z=state.viewZoom??ZOOM,w=canvas.width/z;
     if(effect==="fire"){
       for(let i=0;i<4;i++)FX.firework(canvas.width*(.25+i*.16),canvas.height*(.22+.11*(i%2)),FX.PASTEL);
@@ -88,7 +96,7 @@
       e.gunCooldown=1;e.enemyKind=effect==="ice"?2:Math.floor(Math.random()*5);e.liveMock=true;e.giftSender=name;
       (Tutorial.active()?waiting:state.enemies).push(e);return;
     }
-    const target=landing(),fromX=state.camera+w+16,fromY=state.cameraY+canvas.height*.33/z;
+    const target=landing(),fromX=origin?.x??(state.camera+w+16),fromY=origin?.y??(state.cameraY+canvas.height*.33/z);
     if(typeof effect==="string" && effect.startsWith("shop:")){
       state.items.push({type:"liveShop",shopId:effect.slice(5),giftSender:name,x:fromX,y:fromY,w:28,h:28,vx:0,vy:0,life:9999,
         delivery:{fromX,fromY,x:target.x-14,y:target.y-28,t:0}});
@@ -120,14 +128,16 @@
     ViewerChat.enqueue({type:"gift",name:e.name,avatar:e.avatar,text:(gift?.label||e.gift||"ギフト")+" ×"+count+" を贈りました"});
     if(!playing())showReceipt(e,gift);
     const name=String(e.name||"視聴者").slice(0,18);
-    if(gift)pending.push({effect:gift.effect,name,left:Math.max(1,Math.floor(Number(e.count)||1))});
+    if(gift)pending.push({owner:playing()?state:null,effect:gift.effect,name,left:Math.max(1,Math.floor(Number(e.count)||1))});
 
   }
   setInterval(()=>{
     if(lastState!==state){lastState=state;reset()}
     if(!playing()||document.hidden||!pending.length)return;
-    const job=pending[0];
-    const value=job.effect==="coin"?Math.max(1,Math.ceil(job.left/20)):1;
+    while(pending.length && pending[0].owner && pending[0].owner!==state)pending.shift();
+    if(!pending.length)return;
+    const job=pending[0];job.owner=state;
+    const value=String(job.effect).startsWith("assist:")?job.left:job.effect==="coin"?Math.max(1,Math.ceil(job.left/20)):1;
     spawn(job.effect,job.name,value);
     job.left-=value;if(job.left<=0)pending.shift();
   },180);

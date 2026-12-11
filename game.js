@@ -4059,6 +4059,7 @@ function update(dt) {
     updateHud();
     return;
   }
+  LiveAssists.update(dt);
   updateMovingPlatforms(dt);
   updatePlayer(dt);
   rescueAboveCeiling();
@@ -5766,7 +5767,7 @@ function applyStompBounce(enemySource, boosted = false) {
 function moveAndCollide(body, dt) {
   const solid = solidList();
   const oldX = body.x;
-  body.x += body.vx * dt;
+  body.x += body.vx * dt * (body===state.player && LiveAssists.slowed() ? .62 : 1);
   for (const s of solid) {
     if (s.profile && followGround(body, s, oldX)) continue;
     if (!hit(body, s)) continue;
@@ -5790,6 +5791,7 @@ function moveAndCollide(body, dt) {
     }
     body.vy = 0;
   }
+  if(body===state.player)LiveAssists.support(body,oldFeet);
   body.x = clamp(body.x, 0, WORLD_WIDTH - body.w);
 }
 
@@ -5824,6 +5826,7 @@ function updateEnemies(dt) {
     }
     if (!e.alive) continue;
     // チュートリアルが終わるまで、練習の相手いがいの敵は出てこない（その場でかくれて待つ）
+    if(e.liveHold)continue;
     e.tutorialHidden = !e.liveMock && Tutorial.hidesEnemy(e);
     if (e.tutorialHidden) {
       e.vx = 0;
@@ -7815,6 +7818,7 @@ function updateBeams(dt) {
         if (!e.alive || e.tutorialHidden || !hit(beamRect, e)) continue;
         // ワープで消えているあいだの魔王には当たらない
         if (e.boss && (e.fade ?? 1) < 0.5) continue;
+        LiveAssists.combo(e);
         if (b.bubble) {
           // 空気鉄砲：ダメージはなく、ひよらせるだけ（うばわれた武器は落とす）
           stunEnemy(e);
@@ -9159,6 +9163,7 @@ function drawGameWorld() {
   drawFlag();
   drawBeams();
   drawEnemies();
+  if(!title)LiveAssists.draw();
   if (!title) {
     ctx.save();
     if(window.liveGiant?.()) {
