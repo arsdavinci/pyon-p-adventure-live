@@ -16,7 +16,8 @@
     CROP_BOTTOM: 48
   };
   const CROP_MAX = SRC.CROP_TOP + SRC.CROP_BOTTOM;
-  const FIXED = SRC.HOLE_T + (SRC.SCREEN_W * 9) / 16 + SRC.HUD + SRC.HOLE_B + SRC.CTRL_H - SRC.OVERLAP;
+  const GUIDE_SLOT = 176; // height in handheld artwork units
+  const FIXED = GUIDE_SLOT + SRC.HOLE_T + (SRC.SCREEN_W * 9) / 16 + SRC.HUD + SRC.HOLE_B + SRC.CTRL_H - SRC.OVERLAP;
   const BLEED = 1.0; // 本体の横はばを画面の横はばにぴったり合わせる（左右が見切れないように）
   const COMM_MIN = 120; // 会話だけ出せる高さ
   const COMM_FULL = 236; // 会話＋そうび中の武器を出せる高さ
@@ -157,6 +158,7 @@
     shell.style.setProperty("--u", `${u}px`);
     shell.style.setProperty("--gb-x", `${x}px`);
     shell.style.setProperty("--gb-y", `${y}px`);
+    shell.style.setProperty("--guide-slot", `${GUIDE_SLOT * u}px`);
     shell.style.setProperty("--gb-screen-h", `${screenH}px`);
     document.body.dataset.comm = comm > 0 ? "on" : "off";
     document.body.dataset.commSize = comm >= COMM_FULL ? "full" : "chat";
