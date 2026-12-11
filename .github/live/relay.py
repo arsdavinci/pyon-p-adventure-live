@@ -74,8 +74,10 @@ async def receive_loop():
 
         @client.on(CommentEvent)
         async def comment(event):
-            if event.comment.strip() == "応援":
-                record(event, "comment")
+            body = event.comment.strip()
+            if body:
+                urls = getattr(getattr(event.user, "avatar_thumb", None), "m_urls", ())
+                record(event, "comment", text=body, avatar=next((u for u in urls if u.startswith("https://")), ""))
 
         @client.on(GiftEvent)
         async def gift(event):

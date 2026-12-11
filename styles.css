@@ -2514,3 +2514,12 @@ body[data-layout="handheld"][data-orient="port"] .guideTrack .burst { font-size:
   transform-origin: left center;
   transform: scale(var(--reward-scale, 1));
 }
+.comm-chat.viewer-active > #commAvatar,.comm-chat.viewer-active > .comm-bubble:not(.viewer-bubble){display:none}
+.viewer-avatar{position:relative;overflow:hidden;background:#7356a4;color:white;border-radius:50%}
+.viewer-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.viewer-bubble strong{color:#783b9e}
+.viewer-bubble p{overflow-wrap:anywhere}
+.viewer-toast{position:absolute;z-index:8;top:3%;left:12%;width:76%;display:flex;align-items:center;gap:6px;pointer-events:none}
+.viewer-toast[hidden]{display:none}
+.viewer-toast .viewer-avatar{flex:none;width:36px;height:36px}
+.viewer-toast .viewer-bubble{background:#fff6ff}

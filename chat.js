@@ -947,7 +947,7 @@ ${L("タップで つける／はずす", "Tap to put on / take off")}`, b => {
       if (!ext.modes || ext.modes.includes(state.mode)) return;
       release();
     }
-    if (state.mode === "playing") ambient(dt);
+    if (state.mode === "playing" && !window.ViewerChat?.waiting()) ambient(dt);
     // 会話シーン・ムービー・ボス戦の会話のあいだは、ふだんの会話を次へ進めない
     // （進めると、その声で会話シーンの声が止まってしまう。のこりは、終わってから流す）
     if (QUIET_MODES.includes(state.mode)) return;
@@ -1072,5 +1072,5 @@ ${L("タップで つける／はずす", "Tap to put on / take off")}`, b => {
     return voiced ? quietT < 0.6 : hold < 1.2 + total * 0.045;
   }
 
-  window.Chat = { event, say: sayKeep, update, layout, drawToast, refresh, busy, next, show, release, paintAvatar, usingPanel };
+  window.Chat = { viewerSlotFree: () => !ext && !busy() && !Voice.busy(), event, say: sayKeep, update, layout, drawToast, refresh, busy, next, show, release, paintAvatar, usingPanel };
 })();

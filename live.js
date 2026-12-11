@@ -98,7 +98,8 @@
   function accept(e){
     const now=performance.now();
     if(e.type==="comment"){
-      if(!playing()||now<cheerAfter||now<giantUntil)return;
+      if(e.text) ViewerChat.enqueue(e);
+      if((e.text ?? "応援").trim()!=="応援"||!playing()||now<cheerAfter||now<giantUntil)return;
       cheerAfter=now+650;
       if(++gauge===5){gauge=0;giantUntil=now+7000;notify("みんなの応援で巨大化！")}
       meter.textContent="「応援」とコメントしてね　"+gauge+"/5";return;
