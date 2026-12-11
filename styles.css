@@ -2499,6 +2499,8 @@ body[data-layout="handheld"][data-orient="port"] #giftGuide small {
 }
 body[data-layout="handheld"][data-orient="port"] .guideTrack li {
   width: calc(191 * var(--u));
-  grid-template-rows: calc(43 * var(--u)) calc(25 * var(--u)) calc(43 * var(--u)) calc(25 * var(--u));
+  grid-template-rows: calc(109 * var(--u)) calc(27 * var(--u));
   font-size: calc(21 * var(--u));
 }
+
+body[data-layout="handheld"][data-orient="port"] .guideTrack .burst { font-size: calc(86 * var(--u)); }

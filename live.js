@@ -12,7 +12,7 @@
   document.querySelector(".game-wrap").append(receipt);
   function showReceipt(e,effect){
     const icon=effect?.art, parts=[];
-    if(icon){const img=new Image();img.src="assets/live-guide/"+icon+".webp";img.alt="";parts.push(img)}
+    if(icon){const img=new Image();img.src="assets/live-guide/"+icon+"-icon."+((icon==="rose"||icon==="gun")?"png":"webp");img.alt="";parts.push(img)}
     const caption=effect ? effect.label+" ×"+(e.count||1)+(playing()?"！":"（プレイ開始でお届け）") : (e.gift||"ギフト")+"（お礼のみ）";
     receipt.replaceChildren(...parts,document.createTextNode(String(e.name||"視聴者").slice(0,18)+" さんから "+caption));
     receipt.classList.remove("arrived");void receipt.offsetWidth;receipt.classList.add("arrived");
