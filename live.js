@@ -3,7 +3,8 @@
   const meter=document.querySelector("#meter");
   const note=document.querySelector("#thanks");
   const channel=new URLSearchParams(location.search).get("live")||"moonians0422";
-  if(channel!=="moonians0422"){status.textContent="ギフト早見表・単体プレイ";return}
+  const environments=new Map([["moonians0422","live-rehearsal"],["louis_dezon","live-rehearsal-louis_dezon"]]);
+  if(!environments.has(channel)){status.textContent="ギフト早見表・単体プレイ";return}
   let gauge=0,giantUntil=0,cheerAfter=0,lastState,endpoint="",session="",seq=null,epoch=0;
   let noteTimer,receiptTimer;
   const opened=Date.now(),cursorKey="pyonpy-live-cursor:"+channel;
@@ -156,14 +157,15 @@
       if(document.hidden){await delay(1200);continue}
       try{
         if(!endpoint){
-          const runs=await json("https://api.github.com/repos/arsdavinci/pyon-p-adventure-live/deployments?environment=live-rehearsal&per_page=1");
+          const runs=await json("https://api.github.com/repos/arsdavinci/pyon-p-adventure-live/deployments?environment="+environments.get(channel)+"&per_page=1");
           const d=runs[0],p=typeof d?.payload==="string"?JSON.parse(d.payload):d?.payload;
-          if(!p||Date.now()-Date.parse(d.created_at)>65*60000||!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(p.url))throw Error();
+          if(!p||(p.room??"moonians0422")!==channel||Date.now()-Date.parse(d.created_at)>65*60000||!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(p.url))throw Error();
           endpoint=p.url;seq=null;
         }
         const current=epoch;
         const f=await json(endpoint+"/feed?after="+(seq??0));
         if(document.hidden||current!==epoch)continue;
+        if((f.room??"moonians0422")!==channel){endpoint="";throw Error("Wrong room")}
         const incoming=f.events.findLast ? f.events.findLast(e=>e.type==="gift") : [...f.events].reverse().find(e=>e.type==="gift");
         if(incoming)lastGift=" · #"+incoming.giftId;
         status.textContent=f.status==="connected"?"LIVE接続中 💬"+(f.counts?.comment??0)+" 🎁"+(f.counts?.gift??0)+lastGift:f.status==="error"?"LIVE受信エラー":"配信待ち @"+channel;
@@ -179,7 +181,7 @@
         try{sessionStorage.setItem(cursorKey,JSON.stringify({session,seq,time:Date.now()}))}catch{}
         failures=0;await delay(1100);
       }catch{
-        status.textContent="LIVE未接続";
+        status.textContent="LIVE未接続 @"+channel;
         if(++failures>=3){endpoint="";seq=null;failures=0}
         await delay(endpoint?3500:10000);
       }

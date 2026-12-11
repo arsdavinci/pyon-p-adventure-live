@@ -11,7 +11,9 @@ from TikTokLive.client.web.web_settings import WebDefaults
 from TikTokLive.events import ConnectEvent, CommentEvent, GiftEvent, DisconnectEvent
 
 WebDefaults.tiktok_sign_api_key = os.environ["EULER_API_KEY"]
-room = "moonians0422"
+room = os.environ.get("LIVE_ROOM","moonians0422")
+if room not in {"moonians0422","louis_dezon"}:
+    raise ValueError("Unregistered LIVE room")
 history = deque(maxlen=512)
 seq = 0
 status = "waiting"
@@ -108,7 +110,7 @@ async def feed(request):
     except ValueError:
         raise web.HTTPBadRequest()
     events = [e for e in history if e["seq"]>after and time.time()*1000-e["at"]<120000]
-    return web.json_response(dict(session=session,seq=seq,status=status,events=events,counts=counts,reason=last_error),
+    return web.json_response(dict(room=room,session=session,seq=seq,status=status,events=events,counts=counts,reason=last_error),
         headers={"Access-Control-Allow-Origin":"https://arsdavinci.github.io","Cache-Control":"no-store"})
 
 async def main():

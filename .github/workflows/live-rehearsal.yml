@@ -1,10 +1,22 @@
 name: LIVE game rehearsal
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      room:
+        description: TikTok LIVE account
+        type: choice
+        required: true
+        default: moonians0422
+        options:
+          - moonians0422
+          - louis_dezon
+env:
+  LIVE_ROOM: ${{ inputs.room }}
 permissions:
   contents: read
   deployments: write
 concurrency:
-  group: moonians0422-live
+  group: ${{ inputs.room }}-live
   cancel-in-progress: true
 jobs:
   relay:
@@ -44,7 +56,12 @@ jobs:
           done
           if [[ -z "$host" ]]; then tail -10 /tmp/tunnel-log; exit 1; fi
           curl --max-time 10 -fsS "$host/feed" | jq -e '.session' >/dev/null
-          jq -n --arg ref "$GITHUB_SHA" --arg url "$host" '{ref:$ref,environment:"live-rehearsal",auto_merge:false,required_contexts:[],transient_environment:true,production_environment:false,payload:{url:$url}}' | gh api "repos/$GITHUB_REPOSITORY/deployments" --input - --jq .id > /tmp/deployment-id
+          case "$LIVE_ROOM" in
+            moonians0422) envname=live-rehearsal ;;
+            louis_dezon) envname=live-rehearsal-louis_dezon ;;
+            *) exit 1 ;;
+          esac
+          jq -n --arg room "$LIVE_ROOM" --arg envname "$envname" --arg ref "$GITHUB_SHA" --arg url "$host" '{ref:$ref,environment:$envname,auto_merge:false,required_contexts:[],transient_environment:true,production_environment:false,payload:{url:$url,room:$room}}' | gh api "repos/$GITHUB_REPOSITORY/deployments" --input - --jq .id > /tmp/deployment-id
       - name: Receive LIVE events for up to one hour
         run: |
           for i in {1..120}; do
