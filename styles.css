@@ -2577,3 +2577,36 @@ body[data-layout="handheld"] .comm-panel.cam-active{padding-right:calc(24% + 5px
 .face-filter{position:absolute;right:1px;bottom:1px;padding:3px 5px}
 .face-notice:not(:empty){position:fixed;z-index:10010;left:50%;bottom:12%;transform:translateX(-50%);width:min(85vw,340px);padding:9px 13px;border-radius:9px;background:#342742f2;color:white;font:600 13px/1.45 system-ui}
 .face-dock button{min-width:0;min-height:0;width:auto;height:auto;box-shadow:none;letter-spacing:normal;text-indent:0}
+
+/* Landscape console artwork is 2400 x 1200. Keep the guide under the playfield,
+   between the volume window and the right edge, below the START hit target. */
+body[data-layout="handheld"][data-orient="land"] .shell {
+  --guide-land-x: calc(1480 * var(--uL));
+}
+body[data-layout="handheld"][data-orient="land"] #livePanel {
+  position:absolute;
+  left:calc(var(--gb-x) + var(--guide-land-x));
+  right:max(6px, env(safe-area-inset-right));
+  top:calc(var(--gb-y) + 940 * var(--uL));
+  width:auto;max-width:calc(830 * var(--uL));
+  box-sizing:border-box;padding:calc(5 * var(--uL)) calc(10 * var(--uL));
+  border-radius:calc(17 * var(--uL));
+  font-size:calc(23 * var(--uL));line-height:1.16;
+}
+body[data-layout="handheld"][data-orient="land"] #meter {
+  display:block;width:62%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+body[data-layout="handheld"][data-orient="land"] #giftGuide small,
+body[data-layout="handheld"][data-orient="land"] #thanks:not(:empty) {
+  position:absolute;top:calc(5 * var(--uL));right:calc(10 * var(--uL));
+  max-width:36%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-size:calc(20 * var(--uL));
+}
+body[data-layout="handheld"][data-orient="land"] #thanks:not(:empty) {z-index:1;background:#211e31}
+body[data-layout="handheld"][data-orient="land"] .guideTrack li {
+  width:calc(177 * var(--uL));grid-template-rows:calc(83 * var(--uL)) calc(26 * var(--uL));font-size:calc(20 * var(--uL));
+}
+body[data-layout="handheld"][data-orient="land"] .guideTrack .burst {font-size:calc(65 * var(--uL))}
+body[data-layout="handheld"][data-orient="land"] .hud {
+  padding-right:calc(1872 * var(--uL) - var(--guide-land-x) + 22 * var(--uL));
+}
