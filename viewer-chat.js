@@ -1,6 +1,7 @@
 (() => {
 
   const incoming=[], history=[];
+  const visibleCount=3, highlightMs=20000;
   const box=document.createElement("section"), lane=document.createElement("div"), stack=document.createElement("div");
   box.className="live-chat-box";box.hidden=true;
   lane.className="live-chat-lane"; stack.className="live-chat-stack";
@@ -15,9 +16,10 @@
   function review(on){
     reviewing=on;box.classList.toggle("review",on);
     stack.replaceChildren();
-    const rows=on?history:history.filter(e=>performance.now()-e.at<8500).slice(-4);
+    const rows=on?history:history.slice(-visibleCount);
     for(const e of rows){const r=entry(e);r.dataset.at=e.at;stack.append(r);}
     if(on)lane.scrollTop=lane.scrollHeight;
+    else highlight(performance.now());
   }
   function scrollByInput(delta){
     if(!delta)return;
@@ -29,6 +31,10 @@
   lane.addEventListener("pointermove",e=>{if(!drag||drag.id!==e.pointerId)return;const dy=e.clientY-drag.y;if(!reviewing&&Math.abs(dy)<3)return;scrollByInput(-dy);drag.y=e.clientY;});
   for(const type of ["pointerup","pointercancel","lostpointercapture"])lane.addEventListener(type,()=>drag=null);
   lane.addEventListener("wheel",e=>{scrollByInput(e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?lane.clientHeight:1));e.preventDefault();},{passive:false});
+  function highlight(now){
+    const newest=stack.lastElementChild;
+    stack.classList.toggle("fresh",!!newest && now-Number(newest.dataset.at)<highlightMs);
+  }
   function visual(free){
     const now=performance.now();box.hidden=state.mode!=="playing"||(!history.length&&!incoming.length)||(!free&&!reviewing);
     if(!free)return;
@@ -43,12 +49,10 @@
           for(const el of old)el.animate([{transform:"translateY("+h+"px)"},{transform:"none"}],{duration:270,easing:"ease-out"});
           r.animate([{opacity:0,transform:"translateY(8px) scale(.88)"},{opacity:1,transform:"scale(1.035)",offset:.7},{transform:"none"}],{duration:300});
         }
-        while(stack.children.length>4)stack.firstChild.remove();
+        while(stack.children.length>visibleCount)stack.firstChild.remove();
       }
     }
-    if(!reviewing)for(const r of [...stack.children]){
-      const age=now-Number(r.dataset.at);if(age>8500)r.remove();else if(age>7450)r.classList.add("departing");
-    }
+    if(!reviewing)highlight(now);
   }
   window.ViewerChat={
     enqueue(e){if(e.text?.trim())incoming.push({type:e.type,name:e.name||"視聴者",avatar:e.avatar,text:e.text});},

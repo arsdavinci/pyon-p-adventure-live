@@ -2530,7 +2530,11 @@ body[data-layout="handheld"][data-orient="port"] .guideTrack .burst { font-size:
 .live-chat-lane{position:relative;width:100%;flex:1;min-height:0;overflow:hidden;touch-action:none;pointer-events:auto;mask-image:linear-gradient(to bottom,transparent,#000 22%,#000);-webkit-mask-image:linear-gradient(to bottom,transparent,#000 22%,#000)}
 .live-chat-stack{position:absolute;bottom:1px;left:0;right:0;display:flex;flex-direction:column;gap:4px;padding:1px 3px}
 .live-chat-line{display:flex;align-items:flex-end;gap:5px;transform-origin:left bottom;transition:opacity .85s,translate .85s}
-.live-chat-line.departing{opacity:0;translate:0 -8px}
+.live-chat-box:not(.review) .live-chat-line:nth-last-child(2){opacity:.78}
+.live-chat-box:not(.review) .live-chat-line:nth-last-child(3){opacity:.56}
+.live-chat-box:not(.review) .fresh>.live-chat-line:last-child .live-chat-face{width:clamp(15px,3.5vw,25px)}
+.live-chat-box:not(.review) .fresh>.live-chat-line:last-child .live-chat-balloon p{font-size:clamp(8px,1.8vw,11px)}
+.live-chat-box:not(.review) .fresh>.live-chat-line:last-child .live-chat-balloon strong{font-size:clamp(7.5px,1.7vw,10px)}
 .live-chat-face{position:relative;flex:none;display:grid;place-items:center;overflow:hidden;border:1px solid #ffeffb;border-radius:50%;width:clamp(12px,2.8vw,20px);aspect-ratio:1;color:white;background:#8b68a6;font:bold 10px system-ui}
 .live-chat-face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .live-chat-balloon{position:relative;min-width:0;padding:3px 4px;background:rgba(255,247,254,.77);border-radius:10px 10px 10px 3px;color:#362541;box-shadow:0 1px 3px #40284f35;font:600 clamp(9px,2.1vw,13px)/1.25 system-ui}
