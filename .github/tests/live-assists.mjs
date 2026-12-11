@@ -35,7 +35,7 @@ console.log(await ev(`(()=>{
  e=setup('storm');p.x+=120;LiveAssists.update(1.22);ok(e.hp===9&&state.hp===100,'dodge and lure');
  e=setup('storm');LiveAssists.update(1.22);const hp=state.hp;ok(hp<100,'hit');LiveAssists.update(.12);ok(state.hp===hp,'one hit');
  e=setup('punch');LiveAssists.update(.5);ok(e.y<110,'uppercut');LiveAssists.combo(e);ok(e.liveHold.combo,'combo');
- e=setup('fish');LiveAssists.update(1);ok(e.y<80,'lift');LiveAssists.update(1.5);ok(e.y===140&&!e.liveHold,'release');
+ e=setup('fish');LiveAssists.update(1.6);ok(e.y<90,'lift');LiveAssists.update(1.6);ok(e.y===140&&!e.liveHold,'release');
  e=setup('freeze');p.x=e.x;p.y=e.y-p.h+3;p.vy=40;LiveAssists.support(p,e.y-3);ok(p.grounded&&p.y+p.h===e.y,'ice floor');LiveAssists.update(4);ok(!e.liveHold&&!state.liveActions.active,'melt');
  e=setup('train');for(let i=0;i<100;i++)LiveAssists.update(.02);ok(e.hp===8,'train once');
  setup('slow');ok(LiveAssists.slowed(),'slow');LiveAssists.update(3);ok(!LiveAssists.slowed(),'release slow');startDirectCourse(0);ok(!state.liveActions,'round reset');

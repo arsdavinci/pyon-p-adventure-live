@@ -77,7 +77,7 @@
     return {x:center,y:p.y+p.h};
   }
   function spawn(effect,name,value,origin){
-    if(typeof effect==="string"&&effect.startsWith("assist:")){LiveAssists.request(effect.slice(7),name,()=>spawn("shop:magnet",name,1,{x:state.camera+canvas.width/(state.viewZoom??ZOOM)-30,y:state.player.y}));return}
+    if(typeof effect==="string"&&effect.startsWith("assist:")){LiveAssists.request(effect.slice(7),name,origin=>spawn("shop:magnet",name,1,origin));return}
     const p=state.player,z=state.viewZoom??ZOOM,w=canvas.width/z;
     if(effect==="fire"){
       for(let i=0;i<4;i++)FX.firework(canvas.width*(.25+i*.16),canvas.height*(.22+.11*(i%2)),FX.PASTEL);
