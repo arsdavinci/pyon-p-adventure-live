@@ -42,7 +42,42 @@ const TILE = 48;
 const WORLD_WIDTH = 5200;
 const GRAVITY = 1850;
 const FRICTION = 0.82;
+// Base lives are refillable. Only viewer hearts can build a reserve above them.
 const MAX_LIVES = 3;
+const LIFE_STAR_DISPLAY_LIMIT = 5;
+function refillLife() {
+  if (state.lives < MAX_LIVES) state.lives++;
+}
+function lifeLabel(n) {
+  if (n > LIFE_STAR_DISPLAY_LIMIT) return "★×" + n;
+  return "★".repeat(n) + "☆".repeat(Math.max(0, MAX_LIVES - n));
+}
+function drawLifeStock(cx, y, width, radius) {
+  const n = state.lives;
+  ctx.save();
+  ctx.lineJoin = "round";
+  if (n > LIFE_STAR_DISPLAY_LIMIT) {
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `900 ${Math.round(radius*1.85)}px ${FX.FONT}`;
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#724794";
+    ctx.strokeText(lifeLabel(n), cx, y, width-6);
+    ctx.fillStyle = "#ffdf65";
+    ctx.fillText(lifeLabel(n), cx, y, width-6);
+  } else {
+    const stars = Math.max(MAX_LIVES,n);
+    const step = Math.min(width/stars, radius*2.6);
+    ctx.lineWidth = 2.3;
+    ctx.strokeStyle = "#ffffff";
+    for (let i=0;i<stars;i++) {
+      ctx.fillStyle = i<n ? "#ffd85a" : "rgba(215,200,255,0.6)";
+      drawFivePointStar(cx + (i-(stars-1)/2)*step, y, Math.min(radius,step*.42));
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
 const MAX_HP = 5;
 const MAX_OXYGEN = 100;
 const STAGE_TRAITS = ["moonFloat", "marsLava", "iceSlide", "underwater", "factoryBelt", "demonPulse"];
@@ -3679,10 +3714,15 @@ function startDirectCourse(index) {
 
 // Resume at the entrance with equipment and wallet; hazards and gift queues stay transient.
 function saveLiveProgress(){
-  if(!state||!["playing","paused","inventory"].includes(state.mode)||state.hp<=0||state.inventoryReturnMode==="worldMap"&&state.mode==="inventory")return;
+  if(!state||!["playing","paused","inventory","respawning"].includes(state.mode)||state.hp<=0||state.inventoryReturnMode==="worldMap"&&state.mode==="inventory")return false;
   const keep=campaignSnapshotFromState(),stamp=JSON.stringify([currentCourse,keep,unlockedCourse]);
-  if(state.liveSavedStamp===stamp)return;
-  state.liveSavedStamp=stamp;campaignKeep=keep;Story.data.liveCourse=currentCourse;Story.persist();
+  if(state.liveSavedStamp===stamp)return true;
+  campaignKeep=keep;
+  Story.data.liveCourse=currentCourse;
+  const saved=Story.persist();
+  state.liveSavedStamp=saved?stamp:null;
+  if(state.mode==="paused")state.livePauseSaved=saved;
+  return saved;
 }
 setInterval(saveLiveProgress,15000);
 addEventListener("pagehide",saveLiveProgress);
@@ -3770,7 +3810,7 @@ function restoreCampaignSnapshot(snapshot) {
   state.coinTotal = snapshot.coinTotal;
   state.kakiTotal = (snapshot.kakiTotal ?? 0) + (snapshot.peaTotal ?? 0);
   state.peaTotal = 0;
-  state.lives = snapshot.lives;
+  state.lives = Number.isSafeInteger(snapshot.lives) && snapshot.lives >= 0 ? snapshot.lives : MAX_LIVES;
   state.hp = snapshot.hp;
   state.weaponInventory = [...snapshot.weaponInventory];
   state.inventoryItems = [...snapshot.inventoryItems];
@@ -3928,6 +3968,8 @@ function pauseGame() {
   if (!state || (state.mode !== "playing" && state.mode !== "respawning")) return;
   state.pauseReturnMode = state.mode;
   state.mode = "paused";
+  state.liveSavedStamp=null;
+  state.livePauseSaved=saveLiveProgress();
   pauseSelection = 0;
   playSfx("decide");
 }
@@ -8514,7 +8556,15 @@ function updateItems(dt) {
           FX.starGet(item.x,item.y);playSfx("powerUp",item.x);item.life=0;
         }else if(item.type==="power"){if(addWeaponStock(item.weaponPower))item.life=0}
         else if(item.type==="manju"){stashBudouManju(item);item.life=0}
-        else if(item.type==="hp"){state.lives=Math.min(MAX_LIVES,state.lives+1);state.hp=MAX_HP;playSfx("snackStar",item.x);FX.starGet(item.x,item.y);item.life=0}
+        else if(item.type==="hp"){
+          state.lives++;
+          state.hp=MAX_HP;
+          item.life=0;
+          saveLiveProgress();
+          playSfx("snackStar",item.x);
+          FX.starGet(item.x,item.y);
+          FX.floater(item.x,item.y-24,"★ +1",{color:"#ffe276",stroke:"#783990",size:19,life:1.1});
+        }
         if(item.life===0)thankSender(item);
       }
       continue;
@@ -8537,7 +8587,7 @@ function updateItems(dt) {
       item.x = clamp(item.x, 10, WORLD_WIDTH - item.w - 10);
       if (hit(state.player, item)) {
         if (item.type === "hp") {
-          state.lives = Math.min(MAX_LIVES, state.lives + 1);
+          refillLife();
           state.hp = MAX_HP;
           playSfx("snackStar", item.x);
           FX.starGet(item.x + item.w / 2, item.y + item.h / 2);
@@ -8574,7 +8624,7 @@ function updateItems(dt) {
     }
     if (hit(state.player, item)) {
       if (item.type === "hp") {
-        state.lives = Math.min(MAX_LIVES, state.lives + 1);
+        refillLife();
         state.hp = MAX_HP;
         playSfx("snackStar", item.x);
         FX.starGet(item.x + item.w / 2, item.y + item.h / 2);
@@ -8609,7 +8659,7 @@ function stashBudouManju(item) {
 }
 
 function eatBudouManju(item) {
-  state.lives = MAX_LIVES;
+  state.lives = Math.max(state.lives, MAX_LIVES);
   state.hp = MAX_HP;
   playSfx("snackStar", item.x);
   playSfx("powerUp");
@@ -8707,7 +8757,7 @@ function collectStarItems() {
       state.score += 50;
       const alt = starSubstitute(s);
       if (alt) { takeStarSubstitute(s, alt); continue; }
-      state.lives = Math.min(MAX_LIVES, state.lives + 1);
+      refillLife();
       playSfx("snackStar", s.x);
       spawnStarBurst(s.x, s.y);
       FX.starGet(s.x, s.y);
@@ -8957,6 +9007,13 @@ function startDeathFall(fell = false, timeUp = false) {
   } else {
     state.lives = Math.max(0, state.lives - 1);
   }
+  // Commit a spent reserve before the death animation or app switch.
+  if (state.lives >= MAX_LIVES) {
+    campaignKeep = campaignSnapshotFromState();
+    Story.data.liveCourse = currentCourse;
+    state.liveSavedStamp = null;
+    Story.persist();
+  }
   state.hp = 0;
   state.mode = "dying";
   state.deathTimer = 1.55;
@@ -9130,7 +9187,11 @@ function updateHud() {
   setHudText(kakiCount, state.kakiTotal);
   setHudText(peaCount, state.peaTotal);
   setHudText(scoreCount, state.score);
-  setHudText(lifeCount, `${"★".repeat(clamp(state.lives, 0, MAX_LIVES))}${"☆".repeat(MAX_LIVES - clamp(state.lives, 0, MAX_LIVES))}`);
+  const lives = lifeLabel(state.lives);
+  if (lifeCount.textContent !== lives) {
+    lifeCount.textContent = lives;
+    lifeCount.classList.toggle("stock",state.lives > LIFE_STAR_DISPLAY_LIMIT);
+  }
   setHudText(timeCount, !stageHasTimeLimit() && state.mode !== "worldMap" ? "∞" : Math.max(0, Math.ceil(state.time)));
 }
 
@@ -9416,15 +9477,20 @@ function drawPauseScreen() {
     ctx.fillText(labels[i], r.x + r.w / 2, r.y + 13);
   }
 
-  ctx.fillStyle = "rgba(127, 103, 200, 0.82)";
-  ctx.font = "800 14px Segoe UI, system-ui, sans-serif";
-  // わくの絵があるときは、わくの下（リボンと重ならない所）に白い字で
-  if (panelArt) {
-    ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
-    ctx.fillText(language === "ja" ? "Startでも再開" : "Press Start to resume", canvas.width / 2, cy + 238);
-  } else {
-    ctx.fillText(language === "ja" ? "Startでも再開" : "Press Start to resume", canvas.width / 2, canvas.height / 2 + 188);
-  }
+  const ja = language === "ja";
+  const label = state.livePauseSaved
+    ? (ja ? `セーブ済み　次回は ${stageLabel()} の入口から` : `Saved · Resume at the start of ${stageLabel()}`)
+    : (ja ? "セーブできません。端末の空き容量を確認してください" : "Save failed. Check device storage.");
+  ctx.font = `900 25px ${FX.FONT}`;
+  ctx.textBaseline = "middle";
+  const w = Math.min(708,ctx.measureText(label).width+56);
+  const y = cy + (panelArt ? 265 : 222);
+  ctx.fillStyle = state.livePauseSaved ? "rgba(39,24,77,.92)" : "#882f55";
+  ctx.beginPath();
+  ctx.roundRect(cx-w/2,y-24,w,48,24);
+  ctx.fill();
+  ctx.fillStyle = state.livePauseSaved ? "#b0fff2" : "#fff3d6";
+  ctx.fillText(label,cx,y+1,w-30);
   ctx.restore();
 }
 
@@ -10826,16 +10892,7 @@ function drawInventoryTopBar() {
 
   // 右上：のこりライフとページ
   ctx.save();
-  for (let i = 0; i < MAX_LIVES; i++) {
-    ctx.save();
-    ctx.translate(1094 + i * 44, 34);
-    ctx.fillStyle = i < state.lives ? "#ffd85a" : "rgba(215, 200, 255, 0.6)";
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 3;
-    drawFivePointStar(0, 0, 17);
-    ctx.stroke();
-    ctx.restore();
-  }
+  drawLifeStock(1138, 34, 156, 17);
   const info = inventoryPageInfo();
   const pages = inventoryPageButtonRects();
   const arrows = ["◀", "▶"];
@@ -11086,16 +11143,7 @@ function drawInventoryHpStrip() {
 
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  for (let i = 0; i < MAX_LIVES; i++) {
-    ctx.save();
-    ctx.translate(x + 34 + i * 38, y + h / 2 + 1);
-    ctx.fillStyle = i < state.lives ? "#ffd85a" : "rgba(215, 200, 255, 0.55)";
-    ctx.strokeStyle = i < state.lives ? "#ffffff" : "rgba(255, 255, 255, 0.58)";
-    ctx.lineWidth = 2.4;
-    drawFivePointStar(0, 0, 12);
-    ctx.stroke();
-    ctx.restore();
-  }
+  drawLifeStock(x+w/2, y+h/2+1, w-8, 12);
   ctx.restore();
 }
 
@@ -11663,6 +11711,7 @@ function saveMenuNote(text) {
 
 function saveToSlot(index) {
   const menu = state.saveMenu;
+  Story.data.liveCourse = currentCourse;
   campaignKeep = campaignSnapshotFromState();
   Story.persist();
   menu.slots[index] = { savedAt: Date.now(), course: currentCourse, data: Story.exportSave() };
@@ -11937,8 +11986,8 @@ function drawSaveMenu() {
     ctx.fillStyle = "#7f67c8";
     ctx.font = font(21, 800);
     ctx.fillText(
-      `★ ${stars}   ${saveText("ルナコイン", "Luna Coins")} ${(d.keep?.kakiTotal ?? 0) + (d.keep?.peaTotal ?? 0)}`,
-      r.x + 124, r.y + 80
+      `${saveText("ライフ", "Lives")} ★×${d.keep?.lives ?? MAX_LIVES}   ${saveText("収集", "Found")} ★${stars}   ${saveText("ルナコイン", "Luna Coins")} ${(d.keep?.kakiTotal ?? 0) + (d.keep?.peaTotal ?? 0)}`,
+      r.x + 124, r.y + 80, r.w - 310
     );
     ctx.fillStyle = "#9a8fc4";
     ctx.textAlign = "right";

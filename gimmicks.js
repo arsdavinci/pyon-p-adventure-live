@@ -589,7 +589,7 @@
         const cx = c.x + c.w / 2;
         const world = courses[currentCourse]?.worldIndex ?? 0;
         state.score += 300;
-        state.lives = Math.min(MAX_LIVES, state.lives + 1);
+        refillLife();
         spawnWeaponDrop(cx - 20, c.y - 10, Math.min(MAX_WEAPON_POWER, 2 + world));
         spawnWeaponDrop(cx + 20, c.y - 10, Math.min(MAX_WEAPON_POWER, 1 + world));
         playSfx("unlock", cx);

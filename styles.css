@@ -1197,6 +1197,18 @@ body[data-layout="handheld"] #lifeCount {
   letter-spacing: 1px;
 }
 
+#lifeCount.stock {
+  -webkit-text-stroke: 0;
+  color: #ffe277;
+  letter-spacing: 0;
+  text-shadow: 0 1px 2px #28173f;
+  font-variant-numeric: tabular-nums;
+}
+#lifeCount.stock::first-letter {
+  color: #ffdb59;
+  -webkit-text-stroke: .5px white;
+}
+
 /* 会話とそうび */
 body[data-layout="handheld"] .comm-panel {
   position: relative;

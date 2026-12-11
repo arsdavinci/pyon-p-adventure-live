@@ -112,7 +112,8 @@
       data.best = Math.max(data.best || 0, campaignKeep?.score || 0);
       data.savedAt = Date.now();
       localStorage.setItem(SAVE_KEY, JSON.stringify(data));
-    } catch (_) {}
+      return true;
+    } catch (_) { return false; }
   }
 
   // セーブファイル（3つ）用：今の記録をまるごと取り出す／入れかえる
@@ -145,7 +146,9 @@
     completedCourses = new Set(data.completed.filter(i => i >= 0 && i < courses.length));
     campaignKeep = data.keep ? JSON.parse(JSON.stringify(data.keep)) : null;
     if (campaignKeep) {
-      campaignKeep.lives = MAX_LIVES;
+      // Resume still restores base lives, without discarding viewer hearts.
+      const lives = campaignKeep.lives;
+      campaignKeep.lives = Number.isSafeInteger(lives) ? Math.max(MAX_LIVES, lives) : MAX_LIVES;
       campaignKeep.hp = MAX_HP;
     }
   }
