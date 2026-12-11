@@ -106,10 +106,12 @@
     }
     if(e.type!=="gift")return;
     const gift=byId.get(Number(e.giftId))??byName.get(normalize(e.gift));
-    showReceipt(e,gift);
+    const count=Math.max(1,Math.floor(Number(e.count)||1));
+    ViewerChat.enqueue({type:"gift",name:e.name,avatar:e.avatar,text:(gift?.label||e.gift||"ギフト")+" ×"+count+" を贈りました"});
+    if(!playing())showReceipt(e,gift);
     const name=String(e.name||"視聴者").slice(0,18);
     if(gift)pending.push({effect:gift.effect,name,left:Math.max(1,Math.floor(Number(e.count)||1))});
-    notify(name+"さん、ありがとう！");
+
   }
   setInterval(()=>{
     if(lastState!==state){lastState=state;reset()}

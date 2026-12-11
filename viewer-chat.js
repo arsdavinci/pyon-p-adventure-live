@@ -8,7 +8,7 @@
   let reviewing=false,last=0,drag=null;
   const entry=e=>{
     const r=document.createElement("div"),face=document.createElement("span"),b=document.createElement("div"),n=document.createElement("strong"),t=document.createElement("p");
-    r.className="live-chat-line";face.className="live-chat-face";face.textContent=[...e.name][0]||"★";
+    r.className="live-chat-line"+(e.type==="gift"?" gift-line":"");face.className="live-chat-face";face.textContent=[...e.name][0]||"★";
     if(/^https:\/\//i.test(e.avatar||"")){const img=new Image();img.alt="";img.referrerPolicy="no-referrer";img.onerror=()=>img.remove();img.src=e.avatar;face.append(img);}
     b.className="live-chat-balloon";n.textContent=e.name;t.textContent=e.text;b.append(n,t);r.append(face,b);return r;
   };
@@ -51,7 +51,7 @@
     }
   }
   window.ViewerChat={
-    enqueue(e){if(e.text?.trim())incoming.push({name:e.name||"視聴者",avatar:e.avatar,text:e.text});},
+    enqueue(e){if(e.text?.trim())incoming.push({type:e.type,name:e.name||"視聴者",avatar:e.avatar,text:e.text});},
     waiting:()=>incoming.length>0
   };
   setInterval(()=>visual(!document.hidden && state.mode==="playing" && !Tutorial.muteChat() && Chat.viewerSlotFree()),80);
