@@ -20,6 +20,11 @@
   }
   // Verified against Japanese gift listings. TikTok spells the fish "Suprised Fish".
   const catalog=[
+    ["shop:bomb", "finger-heart", [5487], "フィンガーハート", "Finger Heart"],
+    ["shop:cushion", "corgi", [6267], "コーギー", "Corgi"],
+    ["shop:magnet", "train", [5978], "列車", "Train", "電車"],
+    ["shop:double", "happy-holidays", [6099], "メリークリスマス", "Happy Holidays"],
+    ["shop:boots", "stadium", [105817], "熱狂スタジアム", "Stadium"],
     ["coin","rose",[5655],"バラ","Rose"],
     ["enemy","fish",[15564],"びっくりした魚","Suprised Fish","Surprised Fish","Surprised Fish!"],
     ["manju","berry",[11960],"いちごチョコ","Choco Strawberries","Chocolate Strawberry","Chocolate Strawberries"],
@@ -84,6 +89,11 @@
       (Tutorial.active()?waiting:state.enemies).push(e);return;
     }
     const target=landing(),fromX=state.camera+w+16,fromY=state.cameraY+canvas.height*.33/z;
+    if(typeof effect==="string" && effect.startsWith("shop:")){
+      state.items.push({type:"liveShop",shopId:effect.slice(5),giftSender:name,x:fromX,y:fromY,w:28,h:28,vx:0,vy:0,life:9999,
+        delivery:{fromX,fromY,x:target.x-14,y:target.y-28,t:0}});
+      return;
+    }
     if(effect==="coin"){
       const c=coin(fromX,fromY,"kaki");
       state.coinItems.push({...c,throwAt:performance.now(),landX:target.x,landY:target.y-18,fromX,fromY,giftSender:name,liveValue:value});

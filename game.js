@@ -8434,7 +8434,20 @@ function updateItems(dt) {
       item.y=d.fromY+(d.y-d.fromY)*d.t-4*d.t*(1-d.t)*105;
       item.grounded=d.t===1;
       if(item.grounded && hit(state.player,item)){
-        if(item.type==="power"){if(addWeaponStock(item.weaponPower))item.life=0}
+        if(item.type==="liveShop"){
+          if(item.shopId==="bomb" && bombStock()>=BOMB_MAX)continue;
+          let label;
+          if(item.shopId==="bomb"){
+            const hint=receiveBomb();Story.persist();
+            if(hint)Chat.say([["yana",...hint]],false);
+            label="爆弾 +1";
+          }else{
+            const fresh=Shop.grantLiveEquipment(item.shopId);
+            label=Shop.itemName(item.shopId)+(fresh?" ゲット！":"（入手済み）");
+          }
+          FX.floater(item.x,item.y-24,label,{color:"#fff4bf",stroke:"#754396",size:18,life:1.4});
+          FX.starGet(item.x,item.y);playSfx("powerUp",item.x);item.life=0;
+        }else if(item.type==="power"){if(addWeaponStock(item.weaponPower))item.life=0}
         else if(item.type==="manju"){stashBudouManju(item);item.life=0}
         else if(item.type==="hp"){state.lives=Math.min(MAX_LIVES,state.lives+1);state.hp=MAX_HP;playSfx("snackStar",item.x);FX.starGet(item.x,item.y);item.life=0}
       }
@@ -13859,6 +13872,11 @@ function drawMoonGroundImage(r) {
 function drawItems() {
   for (const item of state.items) {
     if(item.giftSender && item.type!=="power")drawGiftSender(item);
+    if(item.type==="liveShop"){
+      ctx.save();ctx.translate(item.x+item.w/2,item.y+item.h/2);
+      ctx.rotate((item.delivery?.t??1)*Math.PI*4);
+      Shop.drawItem(item.shopId,0,0,44);ctx.restore();continue;
+    }
     if (item.type === "manju") {
       const bob = Math.sin(performance.now() / 260 + item.x) * 3;
       ctx.save();

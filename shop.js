@@ -1040,5 +1040,14 @@
     return false;
   }
 
-  window.Shop = { isArms, ITEMS, has, owns, gearList, toggleGear, isShoe, drawItem, manjuCount, useManju, itemName, itemDesc, itemIcon, unlocked, open, openInStage, close, update, draw, handleKey, handlePointer, drawMapButton, mapPointer };
+  function grantLiveEquipment(id) {
+    if (!["cushion","magnet","double","boots"].includes(id) || owns(id)) return false;
+    owned()[id]=true;
+    delete offMap()[id];
+    if(isShoe(id)) normalizeShoes(id);
+    if(typeof gearFirstOn==="function") gearFirstOn(id);
+    Story.persist();
+    return true;
+  }
+  window.Shop = { grantLiveEquipment, isArms, ITEMS, has, owns, gearList, toggleGear, isShoe, drawItem, manjuCount, useManju, itemName, itemDesc, itemIcon, unlocked, open, openInStage, close, update, draw, handleKey, handlePointer, drawMapButton, mapPointer };
 })();
