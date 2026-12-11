@@ -23,7 +23,7 @@ const scoreCount = document.querySelector("#scoreCount");
 const lifeCount = document.querySelector("#lifeCount");
 const timeCount = document.querySelector("#timeCount");
 // ゲームのバージョン（更新するたびに1つ上げる。sw.js の CACHE_NAME の番号と同じにする）
-const GAME_VERSION = 243;
+const GAME_VERSION = 244;
 { const v = document.querySelector("#gameVersion"); if (v) v.textContent = `Ver.1(${(GAME_VERSION / 100).toFixed(2)})`; } // 232 → Ver.1(2.32)
 const stageCount = document.querySelector("#stageCount");
 const stageLabelEl = document.querySelector("#stageLabel");
@@ -2997,14 +2997,7 @@ function enterArea(to, spawnX) {
         for (const d of area.fixedDrops) {
           state.items.push({ x: d.x, y: 300, type: "power", weaponPower: d.power, w: 28, h: 28, vx: 0, vy: -200, life: 9999, grounded: false });
         }
-        if (area.tutorial) {
-          Chat.say([
-            ["yana", "光線銃がたくさん落ちていますね。ぜんぶひろって、合成してみましょう。", "Lots of ray guns lying around. Pick them all up and try fusing them."],
-            ["yana", "SELECTで装備画面をひらいて、🌙ムーンポッパーをAでつかみ、もう1つの🌙ムーンポッパーの上ではなすと合成できます。", "Open the equipment screen with SELECT, grab a 🌙 Moon Popper with A and drop it on the other one to fuse."],
-            ["yana", "でも⭐の武器とは合成できません。月の武器🌙と星の武器⭐は別の種類。同じ種類の、同じ武器どうしだけです。", "But you can't fuse it with the ⭐ weapon. Moon 🌙 and star ⭐ are different types; only the exact same weapon fuses."],
-            ["pyon", "月は月、星は星で育てるんじゃな。まかしとき！", "Moon with moon, star with star. Got it!"]
-          ], true);
-        }
+        if (area.tutorial) Chat.teachFusionRoom();
       }
       state.mode = "playing";
       const p = state.player;
@@ -3064,7 +3057,7 @@ function updateDoors() {
         state.gimmickHint = 3.5;
         FX.floater(d.x + d.w / 2, d.y - 20, language === "ja" ? "合成してから 出よう！" : "Fuse first!", { color: "#ffffff", stroke: "#ff5f9e", size: 22, life: 1.5 });
         playSfx("locked", d.x);
-        Chat.say([["yana", "出る前に、一度合成してみましょう！ SELECT で装備画面をひらいてください。", "Before you leave, try fusing once! Press SELECT to open the equipment screen."]], true);
+
       }
       continue;
     }

@@ -205,30 +205,35 @@ const QUIET_MODES = ["cutscene", "movie", "title", "credits", "bossIntro", "boss
   // 合成の説明をしてよいステージか（1-1 と、その練習部屋だけ。もう合成したことがあれば言わない）
   const fuseTalkStage = () => typeof lessonStage === "function" && lessonStage() && !Story.data.seen?.fuseGuide;
 
+  // The practice room and inventory pickup share the same lesson in this save.
+  function fusionLesson(room) {
+    if (!fuseTalkStage() || !firstTime("tipFuseHowTo")) return [];
+    Story.persist();
+    return [
+      room ? ["yana", "光線銃がたくさん落ちていますね。ぜんぶひろって、合成してみましょう。", "Lots of ray guns lying around. Pick them all up and try fusing them."] : ["yana", "同じ光線銃が2つそろいました。同じ光線銃を2つ合成すると、1つ上の新しい光線銃が生まれます。", "You now have two of the same ray gun. Fuse them to create the next, stronger one."],
+      ...fuseHowTo(),
+      ["yana", "月の武器🌙と星の武器⭐は別の種類です。同じ種類の、同じ武器どうしでしか合成できません。合成をくり返すと、それぞれ Lv8 まで進化しますよ。", "Moon 🌙 and star ⭐ weapons are different types; only the exact same weapon can be fused. Each line evolves up to Lv8."],
+      ["pyon", "配合みたいなもんじゃな。ええでないか、いっちょ育てたろ！", "Like breeding, huh. Nice. Let's raise a monster of a gun!"]
+    ];
+  }
+  function teachFusionRoom() {
+    const lines = fusionLesson(true);
+    if (!lines.length) return;
+    if (keepTalking()) queue.push(...markKeep(lines));
+    else sayKeep(lines, true);
+  }
+
   const BUILDERS = {
     stageStart: stageStartLines,
     // はじめてさわる光線銃のときだけ、ひとこと（ムーンポッパーと、前にさわったことのある光線銃は、だまってひろう）
     weaponGet: info => {
       const isNew = !!info?.isNew && info.power !== 1;
       if (!isNew) return [];
-      return fuseTalkStage() && firstTime("tipWeapon") ? BUILDERS.fuseTeach() : [["pyon", "おっ、新しい光線銃でないか。ええでないか！", "Ooh, a new ray gun. Nice!"]];
+      return [["pyon", "おっ、新しい光線銃でないか。ええでないか！", "Ooh, a new ray gun. Nice!"]];
     },
     fuse: name => [["pyon", "合体成功！ 強い光線銃になったじょ！", "Fusion complete! It's a stronger ray gun now!"]],
     // 合成の説明は 1-1 で一度したので、ほかのステージでは もう言わない
-    canFuse: name => !fuseTalkStage() ? [] : firstTime("tipFuseHowTo") ? [
-      ["yana", "同じ光線銃が2つそろいました。同じ光線銃を2つ合成すると、1つ上の新しい光線銃が生まれます。", "You now have two of the same ray gun. Fuse them to create the next, stronger one."],
-      ...fuseHowTo(),
-      ["yana", "月の武器🌙と星の武器⭐は別の種類です。同じ種類の、同じ武器どうしでしか合成できません。合成をくり返すと、それぞれ Lv8 まで進化しますよ。", "Moon 🌙 and star ⭐ weapons are different types; only the exact same weapon can be fused. Each line evolves up to Lv8."],
-      ["pyon", "配合みたいなもんじゃな。ええでないか、いっちょ育てたろ！", "Like breeding, huh. Nice. Let's raise a monster of a gun!"]
-    ] : firstTime("tipFuseRemind") ? [
-      // 2回目のお知らせは1回だけ。そのあとは、もう言わない
-      ["yana", "同じ光線銃が2つそろいました。装備画面で、同じ光線銃どうしを重ねると合成できます。", "You have two of the same ray gun. Stack them in the equipment screen to fuse."]
-    ] : [],
-    fuseTeach: () => [
-      ["yana", "光線銃をひろいましたね。おぼえておいてください。同じ光線銃を2つ集めると、合成して新しい光線銃を生み出せます。", "You picked up a ray gun. Remember this: collect two of the same ray gun and you can fuse them into a new one."],
-      ["pyon", "2つで1つ？ へっとるでないか！", "Two become one? That's fewer guns!"],
-      ["yana", "数はへりますが、強くなります。……たぶん。", "Fewer, but stronger. ...Probably."]
-    ],
+    canFuse: () => fusionLesson(false),
     starGet: () => [pick([
       ["pyon", "スターゲット！ 残機もふえたじょ！", "Star get! Extra life, too!"],
       ["pyon", "きらきらじゃ〜。もろとこ！", "So sparkly! I'll take it!"]
@@ -508,8 +513,7 @@ const QUIET_MODES = ["cutscene", "movie", "title", "credits", "bossIntro", "boss
     if (name === "stomp") return !seen.tipStomp || (typeof stageLabel === "function" && stageLabel() === "1-4" && !seen.tipStompGrumble);
     // うばわれたときの話は、4回目までが1回きり
     if (name === "stolen") return !seen.tipStolen || (seen.stolenN ?? 0) <= 3;
-    if (name === "weaponGet") return !seen.tipWeapon;
-    if (name === "canFuse") return !seen.tipFuseHowTo || !seen.tipFuseRemind;
+    if (name === "canFuse") return !seen.tipFuseHowTo;
     if (name === "stageClear") return !seen.tipShop;
     return false;
   }
@@ -912,7 +916,13 @@ ${L("タップで つける／はずす", "Tap to put on / take off")}`, b => {
       if (text !== invText) {
         invText = text;
         // そうび画面のひとことも声で（カーソルを動かすと、前の声は止めて新しいほうを流す）
-        if (typeof Voice !== "undefined") Voice.play("chat", text);
+        if (typeof Voice !== "undefined") {
+          const isFusionHint = who === "yana" || /合成|同じ武器|月の武器と星の武器/.test(text);
+          if (!isFusionHint || firstTime("invVoice_" + Voice.fnv(text))) {
+            Voice.play("chat", text);
+            if (isFusionHint) Story.persist();
+          }
+        }
         const e = dom();
         if (who === "yana") {
           // ヤナビスの顔と名前（いつもの会話と同じ出し方）
@@ -947,7 +957,7 @@ ${L("タップで つける／はずす", "Tap to put on / take off")}`, b => {
       if (!ext.modes || ext.modes.includes(state.mode)) return;
       release();
     }
-    if (state.mode === "playing" && !window.ViewerChat?.waiting()) ambient(dt);
+    if (state.mode === "playing") ambient(dt);
     // 会話シーン・ムービー・ボス戦の会話のあいだは、ふだんの会話を次へ進めない
     // （進めると、その声で会話シーンの声が止まってしまう。のこりは、終わってから流す）
     if (QUIET_MODES.includes(state.mode)) return;
@@ -1072,5 +1082,5 @@ ${L("タップで つける／はずす", "Tap to put on / take off")}`, b => {
     return voiced ? quietT < 0.6 : hold < 1.2 + total * 0.045;
   }
 
-  window.Chat = { viewerSlotFree: () => !ext && !busy() && !Voice.busy(), event, say: sayKeep, update, layout, drawToast, refresh, busy, next, show, release, paintAvatar, usingPanel };
+  window.Chat = { teachFusionRoom, viewerSlotFree: () => !ext && !busy() && !Voice.busy(), event, say: sayKeep, update, layout, drawToast, refresh, busy, next, show, release, paintAvatar, usingPanel };
 })();

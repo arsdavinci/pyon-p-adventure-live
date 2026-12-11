@@ -54,5 +54,5 @@
     enqueue(e){if(e.text?.trim())incoming.push({type:e.type,name:e.name||"視聴者",avatar:e.avatar,text:e.text});},
     waiting:()=>incoming.length>0
   };
-  setInterval(()=>visual(!document.hidden && state.mode==="playing" && !Tutorial.muteChat() && Chat.viewerSlotFree()),80);
+  setInterval(()=>visual(!document.hidden && state.mode==="playing"),80);
 })();
