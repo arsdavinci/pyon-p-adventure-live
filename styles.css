@@ -2559,3 +2559,21 @@ body[data-layout="handheld"][data-orient="port"] .guideTrack .burst { font-size:
 .guideWindow{-webkit-touch-callout:none}
 .gift-help{position:fixed;z-index:2147483600;pointer-events:none;box-sizing:border-box;width:min(305px,calc(100vw - 12px));display:grid;grid-template-columns:40px 1fr;gap:3px 9px;align-items:center;padding:11px 13px;color:#fff5ff;background:#322840f7;border:1px solid #cdb5ec;border-radius:14px;box-shadow:0 4px 15px #26193655;font:500 13px/1.5 system-ui,sans-serif;text-align:left}
 .gift-help[hidden]{display:none}.gift-help img{width:40px;height:40px;object-fit:contain;grid-row:span 2}.gift-help strong{color:#ffe5ae;font-size:14px}.gift-help span{grid-column:2}
+
+/* The camera occupies the right edge of the conversation panel only while in use. */
+.comm-panel{position:relative}
+.face-dock{position:absolute;right:4px;bottom:4px;z-index:4;line-height:1}
+.face-switch,.face-filter{font:700 10px/1.2 system-ui;color:white;background:#483955ed;border:1px solid #ffe9fb;border-radius:9px;padding:5px 7px;touch-action:manipulation}
+.face-switch{position:relative;z-index:2}.face-screen[hidden],.face-screen canvas[hidden]{display:none}
+.comm-panel:not(.cam-active) .comm-chat{padding-right:max(54px,5%)}
+body[data-layout="handheld"] .comm-panel:not(.cam-active) .comm-chat{padding-right:inherit}
+body[data-layout="handheld"] .comm-panel:not(.cam-active) .comm-weapon,body[data-layout="handheld"][data-comm-size="chat"] .comm-panel:not(.cam-active) .comm-chat{padding-right:55px}
+.comm-panel.cam-active{--face-w:24%;padding-right:calc(var(--face-w) + 6px);box-sizing:border-box}
+body[data-layout="handheld"] .comm-panel.cam-active{padding-right:calc(24% + 5px)}
+.cam-active .face-dock{width:calc(24% - 3px);top:4px;bottom:4px;right:4px;overflow:hidden;background:#30263c;border:2px solid #e8daf9;border-radius:11px}
+.cam-active .face-switch{position:absolute;top:1px;right:1px;padding:3px 5px}
+.face-screen,.face-screen video,.face-screen canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.face-screen video,.face-screen canvas{transform:scaleX(-1)}
+.face-filter{position:absolute;right:1px;bottom:1px;padding:3px 5px}
+.face-notice:not(:empty){position:fixed;z-index:10010;left:50%;bottom:12%;transform:translateX(-50%);width:min(85vw,340px);padding:9px 13px;border-radius:9px;background:#342742f2;color:white;font:600 13px/1.45 system-ui}
+.face-dock button{min-width:0;min-height:0;width:auto;height:auto;box-shadow:none;letter-spacing:normal;text-indent:0}
