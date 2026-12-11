@@ -3,6 +3,35 @@
   const track = viewport.querySelector(".guideTrack");
   let drag = null;
 
+  // Derive emphasis from the rendered position, including while a finger seeks the loop.
+  const cards = [...track.querySelectorAll("li")];
+  let emphasized = new Set();
+  const updateEmphasis = () => {
+    const view = viewport.getBoundingClientRect();
+    const strip = track.getBoundingClientRect();
+    const step = strip.width / cards.length;
+    const next = new Set();
+    if (step > 0 && view.width > 0) {
+      const middle = (view.left + view.width / 2 - strip.left) / step - 0.5;
+      for (let i = Math.max(0, Math.floor(middle)); i <= Math.min(cards.length - 1, Math.ceil(middle)); i++) {
+        const distance = i - middle;
+        const t = Math.max(0, 1 - Math.abs(distance) / (distance >= 0 ? 0.95 : 0.74));
+        if (!t) continue;
+        const swell = t * t * (3 - 2 * t);
+        cards[i].style.setProperty("--gift-scale", (1 + 0.94 * swell).toFixed(3));
+        cards[i].style.setProperty("--reward-scale", (1 - 0.22 * swell).toFixed(3));
+        next.add(i);
+      }
+    }
+    for (const i of emphasized) if (!next.has(i)) {
+      cards[i].style.removeProperty("--gift-scale");
+      cards[i].style.removeProperty("--reward-scale");
+    }
+    emphasized = next;
+    requestAnimationFrame(updateEmphasis);
+  };
+  requestAnimationFrame(updateEmphasis);
+
   viewport.addEventListener("pointerdown", event => {
     if (drag || event.button !== 0) return;
     const loop = track.getAnimations().find(animation => animation.animationName === "giftRoll");
