@@ -1,61 +1,132 @@
 (()=>{
-  const el=id=>document.getElementById(id);
-  const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
-  let round=uid(),flower=null,nextGift=0,nextCheer=0,giant=0,gauge=0;
-  const seen=new Set();
-  const playing=()=>round&&state.mode==="playing"&&currentCourse===0;
-  function receive(e){
-    if((e.type!=="flower"&&!playing())||document.hidden||e.round!==round||seen.has(e.id))return;
-    seen.add(e.id);
-    const now=performance.now();
-    if(e.type==="flower"&&now>=nextGift){
-      el("thanks").textContent="花束が飛んできた！";
-      flower={start:now,name:String(e.name||"お花").slice(0,12)};nextGift=now+6000;
+  const status=document.querySelector("#connection");
+  const meter=document.querySelector("#meter");
+  const note=document.querySelector("#thanks");
+  const channel=new URLSearchParams(location.search).get("live");
+  if(channel!=="moonians0422"){status.textContent="ギフト早見表・単体プレイ";return}
+  let gauge=0,giantUntil=0,cheerAfter=0,lastState,endpoint="",session="",seq=null,epoch=0;
+  let noteTimer;
+  const aliases=[
+    ["coin","バラ","Rose"],["enemy","びっくりした魚","Surprised Fish","Surprised Fish!"],
+    ["manju","いちごチョコ","Chocolate Strawberry","Chocolate Strawberries"],
+    ["hp","ハートミー","Heart Me"],["ice","雪うさぎ","Snow Bunny","Snow Rabbit"],
+    [2,"テンポフルート","Tempo Flute"],[3,"マネーガン","Money Gun"],[12,"銀河","Galaxy"],
+    ["fire","幕開けの花火","Opening Fireworks"],[8,"ホワイトウルフ","White Wolf"],
+    [17,"ライトオン","Light On","Lights On"],[26,"FESTバース","FESTverse","FEST Verse"]
+  ];
+  const normalize=s=>String(s||"").normalize("NFKC").trim().toLowerCase();
+  const effects=new Map(aliases.flatMap(([effect,...names])=>names.map(n=>[normalize(n),effect])));
+  const pending=[];
+  const playing=()=>typeof state!=="undefined"&&state.mode==="playing";
+  window.liveGiant=()=>playing()&&performance.now()<giantUntil;
+  function notify(text){
+    clearTimeout(noteTimer);note.textContent=text;
+    noteTimer=setTimeout(()=>note.textContent="",2600);
+  }
+  function reset(){
+    gauge=0;giantUntil=cheerAfter=0;pending.length=0;
+    meter.textContent="「応援」とコメントしてね　0/5";
+  }
+  function landing(){
+    const p=state.player,zoom=state.viewZoom??ZOOM,width=canvas.width/zoom;
+    const center=p.x+p.w/2,side=center-state.camera<width*.65?1:-1;
+    for(const sign of [side,-side]){
+      for(const delta of [155,105,70,205,36,0]){
+        const x=center+delta*sign;
+        if(x<state.camera+16||x>state.camera+width-16)continue;
+        const y=surfaceBelow(courses[currentCourse],x,p.y-25);
+        if(y!==null&&y<=worldBottom())return {x,y};
+      }
     }
-    if(e.type==="comment"&&e.text?.trim()==="応援"&&now>=nextCheer&&now>=giant){
-      nextCheer=now+650;if(++gauge===5){giant=now+7000;gauge=0}
-      el("meter").textContent="「応援」とコメントしてね　"+gauge+"/5";
+    return {x:center,y:p.y+p.h};
+  }
+  function spawn(effect,name,value){
+    const p=state.player,z=state.viewZoom??ZOOM,w=canvas.width/z;
+    if(effect==="fire"){
+      for(let i=0;i<4;i++)FX.firework(canvas.width*(.25+i*.16),canvas.height*(.22+.11*(i%2)),FX.PASTEL);
+      return;
+    }
+    if(effect==="enemy"||effect==="ice"){
+      const waiting=state.waitingLiveEnemies??=[];
+      const live=state.enemies.filter(e=>e.liveMock&&e.alive);
+      if(live.length+waiting.length>=10){
+        if(live.length)state.enemies=state.enemies.filter(e=>e!==live[0]);else waiting.shift();
+      }
+      const side=p.x-state.camera<w/2?1:-1;
+      const x=clamp(p.x+side*(145+Math.random()*90),state.camera+22,state.camera+w-52);
+      const e=flyerEnemy(x,Math.max(state.cameraY+24,p.y-95-Math.random()*45),x-75,x+75);
+      e.id=Math.max(0,...state.enemies.map(e=>e.id??0),...waiting.map(e=>e.id))+1;
+      e.gunCooldown=1;e.enemyKind=effect==="ice"?2:Math.floor(Math.random()*5);e.liveMock=true;e.giftSender=name;
+      (Tutorial.active()?waiting:state.enemies).push(e);return;
+    }
+    const target=landing(),fromX=state.camera+w+16,fromY=state.cameraY+canvas.height*.33/z;
+    if(effect==="coin"){
+      const c=coin(fromX,fromY,"kaki");
+      state.coinItems.push({...c,throwAt:performance.now(),landX:target.x,landY:target.y-18,fromX,fromY,giftSender:name,liveValue:value});
+    }else if(typeof effect==="number"){
+      state.items.push({type:"power",weaponPower:effect,giftSender:name,x:fromX,y:fromY,w:28,h:28,vx:0,vy:0,life:9999,
+        delivery:{fromX,fromY,x:target.x-14,y:target.y-28,t:0}});
+    }else{
+      spawnItem(target.x,target.y-65,effect);
+      const item=state.items.at(-1);item.type=effect;item.giftSender=name;
     }
   }
-  window.liveGiant=()=>playing()&&performance.now()<giant;
-  const layer=document.createElement("canvas");
-  layer.setAttribute("aria-hidden","true");
-  layer.style.cssText="position:fixed;pointer-events:none;z-index:999;border-radius:8px;display:none";
-  document.body.append(layer);
-  const c=layer.getContext("2d");
-  function animate(){
-    requestAnimationFrame(animate);
-    if(!flower||document.hidden){layer.style.display="none";return}
-    const r=canvas.getBoundingClientRect();
-    if(!r.width||!r.height)return;
-    layer.style.display="block";layer.style.left=r.left+"px";layer.style.top=r.top+"px";
-    layer.style.width=r.width+"px";layer.style.height=r.height+"px";
-    if(layer.width!==canvas.width||layer.height!==canvas.height){layer.width=canvas.width;layer.height=canvas.height}
-    c.clearRect(0,0,layer.width,layer.height);
-    const z=state.viewZoom??ZOOM;
-    const t=(performance.now()-flower.start)/1000;
-    if(t>=3.6){flower=null;el("thanks").textContent="";return}
-    const p=state.player,u=Math.min(1,t/1.2);
-    const sx=canvas.width*.86,sy=canvas.height*.25;
-    const tx=playing()?(p.x+p.w*.85-state.camera)*z:canvas.width*.48;
-    const ty=playing()?(p.y+p.h*.5-(state.cameraY??0))*z:canvas.height*.60;
-    const x=sx+(tx-sx)*u,y=sy+(ty-sy)*u-4*u*(1-u)*canvas.height*.22;
-    c.save();c.font="bold 24px system-ui";c.textAlign="center";c.lineWidth=4;c.strokeStyle="#392441";c.fillStyle="#fff4cf";c.strokeText(flower.name,x,y-82,200);c.fillText(flower.name,x,y-82,200);c.restore();
-    c.save();c.translate(x,y);const scale=Math.max(1.5,canvas.width*.085/30);c.scale(scale,scale);c.rotate(-2*(1-u)+.14*Math.sin(t*5));
-    if(u===1){
-      el("thanks").textContent=flower.name+"さん、お花ありがとだじょ！";
-      const age=t-1.2;
-      if(age<1){c.globalAlpha=1-age;c.fillStyle="#ffe3e5";
-        for(let i=0;i<10;i++){const a=i*2.4;c.beginPath();c.ellipse(Math.cos(a)*age*65,Math.sin(a)*age*50+age*age*22,4,2,a+age,0,Math.PI*2);c.fill()}}
+  function accept(e){
+    if(!playing())return;
+    const now=performance.now();
+    if(e.type==="comment"){
+      if(now<cheerAfter||now<giantUntil)return;
+      cheerAfter=now+650;
+      if(++gauge===5){gauge=0;giantUntil=now+7000;notify("みんなの応援で巨大化！")}
+      meter.textContent="「応援」とコメントしてね　"+gauge+"/5";return;
     }
-    c.globalAlpha=Math.min(1,t*6,(3.6-t)*2);c.strokeStyle="#277449";c.lineWidth=3;
-    for(let j=-1;j<=1;j++){
-      const dx=j*9,dy=-17+Math.abs(j)*5;c.beginPath();c.moveTo(0,7);c.lineTo(dx,dy);c.stroke();
-      c.fillStyle=j?"#ffdf91":"#ff82a8";
-      for(let i=0;i<5;i++){const a=i*Math.PI*2/5;c.beginPath();c.arc(dx+4*Math.cos(a),dy+4*Math.sin(a),4,0,Math.PI*2);c.fill()}
-      c.fillStyle="#bd7726";c.beginPath();c.arc(dx,dy,2.5,0,Math.PI*2);c.fill();
+    const effect=effects.get(normalize(e.gift))??(e.giftId===5655?"coin":undefined);
+    if(effect===undefined){notify("ギフト受信："+String(e.gift||e.giftId).slice(0,20));return}
+    const name=String(e.name||"視聴者").slice(0,18);
+    pending.push({effect,name,left:Math.max(1,Math.floor(Number(e.count)||1))});
+    notify(name+"さん、ありがとう！");
+  }
+  setInterval(()=>{
+    if(lastState!==state){lastState=state;reset()}
+    if(!playing()||document.hidden||!pending.length)return;
+    const job=pending[0];
+    const value=job.effect==="coin"?Math.max(1,Math.ceil(job.left/20)):1;
+    spawn(job.effect,job.name,value);
+    job.left-=value;if(job.left<=0)pending.shift();
+  },180);
+  const delay=ms=>new Promise(r=>setTimeout(r,ms));
+  async function json(url){
+    const c=new AbortController(),timer=setTimeout(()=>c.abort(),8000);
+    try{const r=await fetch(url,{cache:"no-store",signal:c.signal});if(!r.ok)throw Error();return await r.json()}
+    finally{clearTimeout(timer)}
+  }
+  document.addEventListener("visibilitychange",()=>{epoch++;seq=null;pending.length=0});
+  async function poll(){
+    let failures=0;
+    while(true){
+      if(document.hidden){await delay(1200);continue}
+      try{
+        if(!endpoint){
+          const runs=await json("https://api.github.com/repos/arsdavinci/pyon-p-adventure-live/deployments?environment=live-rehearsal&per_page=1");
+          const d=runs[0],p=typeof d?.payload==="string"?JSON.parse(d.payload):d?.payload;
+          if(!p||Date.now()-Date.parse(d.created_at)>65*60000||!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(p.url))throw Error();
+          endpoint=p.url;seq=null;
+        }
+        const current=epoch,baseline=seq===null;
+        const f=await json(endpoint+"/feed"+(baseline?"":"?after="+seq));
+        if(document.hidden||current!==epoch)continue;
+        status.textContent=f.status==="connected"?"LIVE接続中":"配信接続待ち";
+        if(!baseline&&f.session===session&&playing()&&lastState===state){
+          for(const e of f.events)if(e.seq>seq){seq=e.seq;accept(e)}
+        }
+        session=f.session;seq=f.seq;failures=0;await delay(1100);
+      }catch{
+        status.textContent="LIVE未接続";
+        if(++failures>=3){endpoint="";seq=null;failures=0}
+        await delay(endpoint?4000:60000);
+      }
     }
-    c.restore();
-  };
-  requestAnimationFrame(animate);
+  }
+  poll();
 })();
+

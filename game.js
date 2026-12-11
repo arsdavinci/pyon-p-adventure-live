@@ -8583,13 +8583,20 @@ function collectCoins() {
   const p = state.player;
   for (const c of state.coinItems) {
     if (c.taken) continue;
+    if(c.throwAt){
+      const t=Math.min(1,(performance.now()-c.throwAt)/900);
+      c.x=c.fromX+(c.landX-c.fromX)*t;
+      c.y=c.fromY+(c.landY-c.fromY)*t-100*Math.sin(Math.PI*t);
+      if(t<1)continue;
+      delete c.throwAt;
+    }
     const reach = c.r + (Shop.has("magnet") ? 96 : 0);
     const nearX = p.x < c.x + reach && p.x + p.w > c.x - reach;
     const nearY = p.y < c.y + reach && p.y + p.h > c.y - reach;
     if (nearX && nearY) {
       c.taken = true;
       state.coinTotal += 1;
-      state.kakiTotal += 1;
+      state.kakiTotal += c.liveValue??1;
       state.score += 10;
       playSfx("pickup", c.x);
       FX.coin(c.x, c.y);
@@ -13873,6 +13880,7 @@ function drawMoonGroundImage(r) {
 
 function drawItems() {
   for (const item of state.items) {
+    if(item.giftSender && item.type!=="power")drawGiftSender(item);
     if (item.type === "manju") {
       const bob = Math.sin(performance.now() / 260 + item.x) * 3;
       ctx.save();
@@ -13927,6 +13935,7 @@ function drawCoins(t) {
     if (c.taken) continue;
     const y = c.y + Math.sin(t * 5 + c.bob) * 4;
     drawKakipi(c.x, y, c.type);
+    if(c.giftSender)drawGiftSender({giftSender:c.giftSender,x:c.x-14,y:y-10,w:28});
   }
   for (const s of state.starItems) {
     if (s.taken) continue;
