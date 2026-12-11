@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#c8b2ff">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="ぴょんぴーの大冒険">
+    <title>ぴょんぴーの大冒険</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=2">
+    <link rel="stylesheet" href="styles.css">
+  <style>#livePanel{position:fixed;top:max(4px,env(safe-area-inset-top));left:2vw;max-width:84vw;z-index:1000;border-radius:12px;background:#342746ed;color:#fff3dd;padding:5px 9px;font:600 12px system-ui}#livePanel button{background:#ffdfa5;color:#37203e;border:0;border-radius:7px;padding:6px;font-weight:bold}#thanks:not(:empty){display:block;color:#ffdeb0}#priceMenu summary{cursor:pointer;padding:6px 0}#priceButtons{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}#priceButtons button{min-height:42px;padding:4px}#priceStatus{display:block;padding:5px 0}#priceButtons button:disabled{opacity:.6}</style></head>
+  <body>
+    <aside id="livePanel"><strong id="meter">「応援」とコメントしてね　0/5</strong><span id="thanks"></span><div><button id="launch">1-1を遊ぶ</button> <button id="flower">花を投げる</button> <button id="cheer">模擬応援</button> <label><input type="checkbox" checked id="gifts">花 ON</label></div><details id="priceMenu"><summary>疑似ギフト（無料）</summary><label>模擬の送り主 <input id="giftSender" maxlength="16" size="12" value="月うさぎ" autocomplete="off"></label><div id="priceButtons"></div><output id="priceStatus" aria-live="polite">1-1で試せます。金額は仮設定です。</output></details></aside><main class="shell">
+      <button id="fullscreenButton" class="fullscreen-button" type="button" aria-label="Fullscreen">全画面</button>
+      <button id="soundToggle" class="fullscreen-button sound-toggle" type="button" aria-label="Sound" aria-pressed="true">♪ ON</button>
+      <div class="gb-screen">
+      <section class="game-wrap" aria-label="ぴょんぴーの大冒険 game">
+        <canvas id="game" width="1280" height="720"></canvas>
+        <div id="installHint" class="install-hint hidden" role="status"></div>
+        <div id="overlay" class="overlay">
+          <div class="language-switch" aria-label="Language">
+            <button id="langJa" class="active" type="button">日本語</button>
+            <button id="langEn" type="button">English</button>
+          </div>
+          <div class="control-switch" aria-label="Control mode">
+            <button id="modeIphone" type="button" data-control-mode="iphone">iPhone</button>
+            <button id="modeIpad" type="button" data-control-mode="ipad">iPad</button>
+            <button id="modePc" type="button" data-control-mode="pc">PC</button>
+          </div>
+          <img class="gameover-title" src="assets/ui-gameover-title.png" alt="GAME OVER" onerror="this.remove()">
+          <img class="gameover-art" src="assets/ui-gameover-pyonpy.png" alt="" onerror="this.remove()">
+          <img class="brand-logo" alt="ムーニアンズ">
+          <h1 class="game-title">ぴょんぴーの大冒険</h1>
+          <div id="gameVersion" class="game-version">Ver. —</div>
+          <div id="titleSub" class="title-sub">〜 ワライスターをとりもどせ 〜</div>
+          <p>移動: ← → / A D、ジャンプ: Space、ダッシュ: Shift、攻撃: J / X</p>
+          <div class="title-actions">
+            <button id="newGameButton" class="ghost-button hidden" type="button">はじめから</button>
+            <button id="startButton" class="primary-button" type="button">Start</button>
+            <button id="settingsButton" class="ghost-button" type="button">せってい</button>
+          </div>
+        </div>
+      </section>
+      <div id="commPanel" class="comm-panel" aria-live="polite">
+        <div class="comm-weapon">
+          <span id="commWeaponLabel" class="comm-label">そうび中</span>
+          <img id="commWeaponIcon" alt="">
+          <div class="comm-weapon-info">
+            <div class="comm-weapon-title"><strong id="commWeaponName"></strong><span id="commWeaponLv"></span></div>
+            <div class="comm-stats">
+              <span id="commLabAtk">攻撃</span><i><b id="commAtk"></b></i>
+              <span id="commLabRange">射程</span><i><b id="commRange"></b></i>
+              <span id="commLabRapid">連射</span><i><b id="commRapid"></b></i>
+            </div>
+            <div id="commWeaponHint" class="comm-hint"></div>
+          </div>
+        </div>
+        <div class="comm-chat">
+          <div id="commAvatar" class="comm-avatar" data-speaker="pyon"></div>
+          <div class="comm-bubble">
+            <strong id="commSpeaker">ぴょんぴー</strong>
+            <p id="commText"></p>
+          </div>
+          <div class="comm-buttons">
+            <button id="commEquipButton" class="comm-button" type="button">そうび・合成</button>
+            <button id="commPauseButton" class="comm-button comm-button-sub" type="button">ポーズ</button>
+          </div>
+        </div>
+      </div>
+      <div class="hud" aria-live="polite">
+        <span id="stageLabel">ステージ <strong id="stageCount">1</strong></span>
+        <span id="kakiLabel">ルナコイン <strong id="kakiCount">0</strong></span>
+        <span id="scoreLabel">スコア <strong id="scoreCount">0</strong></span>
+        <span class="hp-wrap" aria-label="Lives"><strong id="lifeCount">★★★</strong></span>
+        <span id="timeLabel">時間 <strong id="timeCount">120</strong></span>
+      </div>
+      <div id="gbGuide" class="gb-guide" aria-hidden="true"></div>
+      <div id="gbStory" class="gb-story" aria-live="polite">
+        <strong id="gbStoryName"></strong>
+        <p id="gbStoryText"></p>
+        <button id="gbStorySkip" class="gb-story-skip" type="button">スキップ ▶▶</button>
+        <i class="gb-story-next" aria-hidden="true"></i>
+      </div>
+      <div class="gb-frame-art" aria-hidden="true"></div>
+      </div>
+      <div class="touch-controls" aria-label="Touch controls">
+        <div id="gbVolume" class="gb-status gb-volume" role="slider" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+          <button id="gbSoundButton" class="gb-sound-button" type="button" aria-pressed="false">♪ OFF</button>
+          <svg class="gb-vol-icon" viewBox="0 0 26 22" aria-hidden="true">
+            <path class="gb-vol-body" d="M3 8h4.5L13 3.2v15.6L7.5 14H3z" />
+            <path class="gb-vol-w1" d="M16.2 8.2a4 4 0 0 1 0 5.6" />
+            <path class="gb-vol-w2" d="M19 5.4a8 8 0 0 1 0 11.2" />
+            <path class="gb-vol-x" d="M17 7.5l6 7M23 7.5l-6 7" />
+          </svg>
+          <span class="gb-vol-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          <span id="gbVolNum" class="gb-vol-num">100</span>
+        </div>
+        <div class="gb-controls-art" aria-hidden="true"></div>
+        <div class="touch-side touch-side-left">
+          <div class="touch-top-group">
+            <button class="touch-shoulder" data-key="Select" type="button" aria-label="L Button">L</button>
+            <button class="touch-small" data-key="Select" type="button" aria-label="Select">SELECT</button>
+          </div>
+          <div class="touch-dpad" aria-label="Move">
+            <div class="dpad-cap" aria-hidden="true"></div>
+            <button class="touch-button up" data-key="ArrowUp" type="button" aria-label="Up" tabindex="-1">&uarr;</button>
+            <button class="touch-button left" data-key="ArrowLeft" type="button" aria-label="Left" tabindex="-1">&larr;</button>
+            <button class="touch-button down" data-key="ArrowDown" type="button" aria-label="Down" tabindex="-1">&darr;</button>
+            <button class="touch-button right" data-key="ArrowRight" type="button" aria-label="Right" tabindex="-1">&rarr;</button>
+          </div>
+        </div>
+        <div class="touch-side touch-side-right">
+          <div class="touch-top-group">
+            <button class="touch-shoulder" data-key="Enter" type="button" aria-label="R Button">R</button>
+            <button class="touch-small" data-key="Enter" type="button" aria-label="Start">START</button>
+          </div>
+          <div class="touch-actions" aria-label="Actions">
+            <button class="touch-action y" data-key="KeyY" type="button" aria-label="Shoot Y" tabindex="-1">Y</button>
+            <button class="touch-action shoot" data-key="KeyX" type="button" aria-label="Shoot" tabindex="-1">X</button>
+            <button class="touch-action jump" data-key="Space" type="button" aria-label="Jump" tabindex="-1">A</button>
+            <button class="touch-action run" data-key="KeyB" type="button" aria-label="Dash" tabindex="-1">B</button>
+          </div>
+        </div>
+      </div>
+    </main>
+    <script src="lowres.js"></script>
+    <script src="settings.js"></script>
+    <script src="handheld.js"></script>
+    <script src="bgm.js"></script>
+    <script src="fx.js"></script>
+    <script src="voice.js"></script>
+    <script src="story.js"></script>
+    <script src="stagetalk.js"></script>
+    <script src="chat.js"></script>
+    <script src="tutorial.js"></script>
+    <script src="gimmicks.js"></script>
+    <script src="hazards.js"></script>
+    <script src="shop.js"></script>
+    <script src="trial.js"></script>
+    <script src="landforms.js"></script>
+    <script src="game.js"></script>
+    <script src="live.js"></script></body></html>
