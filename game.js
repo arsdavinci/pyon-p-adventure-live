@@ -27,7 +27,7 @@ const GAME_VERSION = 243;
 { const v = document.querySelector("#gameVersion"); if (v) v.textContent = `Ver.1(${(GAME_VERSION / 100).toFixed(2)})`; } // 232 → Ver.1(2.32)
 // スマホのゲーム機の画面では、ロゴの大きさと位置がちがうので、ロゴの帯の右はしのすぐ下に合わせて置く（PC は styles.css の位置）
 function placeGameVersion() {
-  const v = document.querySelector("#gameVersion");
+  const v = document.querySelector("#titleVersions");
   const logo = document.querySelector(".brand-logo");
   if (!v || !logo) return;
   if (document.body.dataset.layout !== "handheld" || !logo.offsetWidth) {
