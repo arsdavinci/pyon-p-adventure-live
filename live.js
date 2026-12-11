@@ -67,10 +67,4 @@
     c.restore();
   };
   requestAnimationFrame(animate);
-  el("launch").onclick=()=>{
-    if(FX.transitioning())return;
-    unlockAudio();resetStageAreas(0);startDirectCourse(0);
-    round=uid();seen.clear();flower=null;nextGift=nextCheer=giant=gauge=0;
-    el("launch").textContent="1-1を再挑戦";el("thanks").textContent="";el("meter").textContent="「応援」とコメントしてね　0/5";
-  };
 })();
