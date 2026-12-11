@@ -35,13 +35,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          /tmp/live-tunnel tunnel --no-autoupdate --url http://127.0.0.1:8080 >/tmp/tunnel-log 2>&1 &
+          /tmp/live-tunnel tunnel --protocol http2 --no-autoupdate --url http://127.0.0.1:8080 >/tmp/tunnel-log 2>&1 &
           for i in {1..45}; do
             host=$(grep -Eo 'https://[a-z0-9-]+\.trycloudflare\.com' /tmp/tunnel-log | head -1 || true)
             if [[ -n "$host" ]] && curl -fsS "$host/feed" | jq -e '.session' >/dev/null; then break; fi
             sleep 2
           done
-          curl -fsS "$host/feed" | jq -e '.session' >/dev/null
+          if [[ -z "$host" ]]; then tail -10 /tmp/tunnel-log; exit 1; fi
+          curl --max-time 10 -fsS "$host/feed" | jq -e '.session' >/dev/null
           jq -n --arg ref "$GITHUB_SHA" --arg url "$host" '{ref:$ref,environment:"live-rehearsal",auto_merge:false,required_contexts:[],transient_environment:true,production_environment:false,payload:{url:$url}}' | gh api "repos/$GITHUB_REPOSITORY/deployments" --input - --jq .id > /tmp/deployment-id
       - name: Receive LIVE events for up to one hour
         run: |
