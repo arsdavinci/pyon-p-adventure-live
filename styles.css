@@ -2541,7 +2541,7 @@ body[data-layout="handheld"][data-orient="port"] .guideTrack .burst { font-size:
 .live-chat-face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .live-chat-balloon{position:relative;min-width:0;padding:3px 4px;background:rgba(255,247,254,.77);border-radius:10px 10px 10px 3px;color:#362541;box-shadow:0 1px 3px #40284f35;font:600 clamp(9px,2.1vw,13px)/1.25 system-ui}
 .live-chat-balloon:before{content:"";position:absolute;left:-4px;bottom:4px;border-right:4px solid rgba(255,247,254,.77);border-top:4px solid transparent}
-.live-chat-balloon strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#65396d;font-size:.84em}
+.live-chat-balloon strong{display:inline;margin-inline-end:.35em;white-space:normal;color:#65396d;font-size:.84em}
 .live-chat-balloon p{margin:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .live-chat-box.review .live-chat-lane{overflow-y:auto;overscroll-behavior:contain;overflow-anchor:none;mask-image:none;-webkit-mask-image:none}
 .live-chat-box.review .live-chat-stack{position:static}
