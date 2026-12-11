@@ -5834,7 +5834,7 @@ function updateEnemies(dt) {
         e.diveX=state.player.x+state.player.w/2;e.diveY=state.player.y+state.player.h/2;
         state.enemies.push(e);
       }
-      document.getElementById("priceStatus").textContent="自由操作スタート！ 待っていた敵がやってくる！";
+      document.getElementById("thanks").textContent="自由操作スタート！ 待っていた敵がやってくる！";
       waiting.length=0;
     }
   }
