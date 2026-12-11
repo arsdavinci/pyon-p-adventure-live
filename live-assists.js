@@ -9,7 +9,8 @@ const LiveAssists=(()=>{
   const floats=(x,y,s)=>FX.floater(x,y,s,{color:"#fff3bc",stroke:"#543565",size:15,life:1.5});
   const hasRoom=k=>(state.liveActions?.queue??[]).filter(j=>j.k===k).length<20;
   function request(k,name,drop,unit){const a=state.liveActions??={queue:[],active:null,gap:0};
-    a.queue.push({k,name,drop,unit});}
+    a.queue.push({k,name,drop,unit});
+    if(LiveTeam.eligible(k)===false)LiveTeam.hint("連携を受付　次の対応する技で発動します","Team gift ready for the next matching move");}
   function update(dt){
     const a=state.liveActions;if(!a||Tutorial.active())return;
     const p=state.player,v=view();
@@ -19,6 +20,7 @@ const LiveAssists=(()=>{
       const normal=targets(),withBoss=targets(true);
       const slot=a.queue.findIndex(j=>{
         if(["slow","storm"].includes(j.k)&&a.prankRest)return false;
+        const chance=LiveTeam.eligible(j.k);if(chance!==null)return chance;
         if(j.k==="zap")return withBoss.length>0;
         return !["punch","fish"].includes(j.k)||normal.length>0;
       });if(slot<0)return;
@@ -28,18 +30,22 @@ const LiveAssists=(()=>{
       if(["slow","storm"].includes(j.k)){j.x=center(p);j.y=feet(p)}
       j.end=({zap:1.05,storm:1.65,punch:1.15,fish:3.15,freeze:4,slow:2.4,train:1.5})[j.k];
       if(e&&["punch","fish","freeze"].includes(j.k))e.liveHold=j;
+      LiveTeam.start(j);
+      if(!j.team&&j.k==="fish")LiveTeam.hint("釣り上げた敵の星を撃って！","Shoot the star on the lifted enemy!");
+      if(!j.team&&j.k==="train")LiveTeam.hint("ジャンプで列車の屋根に乗れます","Jump onto the train roof!");
       a.active=j;LiveCues.play("assist:"+j.k,j.unit);
     }
-    const j=a.active,e=j.e;j.t+=dt;const u=Math.min(1,j.t/j.end);
+    const j=a.active,e=j.e;j.t+=dt;LiveTeam.attach(j,dt);const u=Math.min(1,j.t/j.end);
     if(j.k==="train"){
-      const x=v.l-125+(v.r-v.l+250)*u;j.y=feet(p)-18;
-      for(const n of targets(true))if(!j.touched.has(n)&&center(n)>=Math.min(j.lastX,x)-32&&center(n)<=Math.max(j.lastX,x)+32&&Math.abs(feet(n)-j.y)<95){j.touched.add(n);if(!n.boss)n.x=clamp(n.x+30,v.l,v.r-n.w);damageEnemy(n,n.boss?Math.ceil(n.maxHp*.025):2)}
+      const x=j.from+(j.to-j.from)*u;j.dx=x-j.lastX;
+      for(const n of targets(true))if(!j.touched.has(n)&&center(n)>=Math.min(j.lastX,x)-32&&center(n)<=Math.max(j.lastX,x)+32&&Math.abs(feet(n)-j.y)<95){j.touched.add(n);if(!n.boss)n.x=clamp(n.x+j.dir*30,v.l,v.r-n.w);damageEnemy(n,n.boss?Math.ceil(n.maxHp*.025):2)}
       j.x=j.lastX=x;
-      if(!j.dropped&&u>=.75){j.dropped=true;const release=v.l-125+(v.r-v.l+250)*.75;j.drop({x:release-82,y:j.y-25})}
+      if(!j.dropped&&u>=.75){j.dropped=true;j.drop({x:j.x-j.dir*82,y:j.y-25})}
     }else if(j.k==="zap"||j.k==="storm"){
       if(j.k==="zap"&&e?.alive&&!j.struck){j.x=center(e);j.y=feet(e)}
-      if(!j.struck&&j.t>=(j.k==="zap"?.65:1.2)){j.struck=true;
-        for(const n of targets(true))if(Math.abs(center(n)-j.x)<n.w/2+22&&Math.abs(feet(n)-j.y)<115)damageEnemy(n,n.boss?Math.ceil(n.maxHp*.012):1);
+      if(!j.struck&&j.t>=(j.k==="zap"?.65:j.team?2.55:1.2)){j.struck=true;
+        if(j.k==="storm"&&j.team)LiveTeam.ice(j);
+        if(j.k!=="zap"||!j.team)for(const n of targets(true))if(Math.abs(center(n)-j.x)<n.w/2+22&&Math.abs(feet(n)-j.y)<115)damageEnemy(n,n.boss?Math.ceil(n.maxHp*.012):1);
         if(j.k==="storm"&&Math.abs(center(p)-j.x)<p.w/2+18&&Math.abs(feet(p)-j.y)<90)damagePlayer(false);
       }
     }else if(e?.alive&&e.liveHold===j){
@@ -56,7 +62,10 @@ const LiveAssists=(()=>{
       a.active=null;a.gap=.45;
     }
   }
-  function support(p,old){const j=state.liveActions?.active;if(j?.k!=="freeze"||p.vy<0)return;
+  function carry(p){const j=state.liveActions?.active;return j?.k==="train"&&j.rider&&p.vy>=0?j.dx||0:0}
+  function support(p,old){const j=state.liveActions?.active;
+    if(j?.k==="train"){j.rider=false;if(p.vy>=0&&old<=j.deckY+4&&feet(p)>=j.deckY&&Math.abs(center(p)-j.x)<90){p.y=j.deckY-p.h;p.vy=0;p.grounded=true;j.rider=true}return}
+    if(j?.k!=="freeze"||p.vy<0)return;
     if(old<=j.y+2&&feet(p)>=j.y&&p.x<j.x+30&&p.x+p.w>j.x-30){p.y=j.y-p.h;p.vy=0;p.grounded=true}}
   function combo(e){const j=e.liveHold;if(j?.k==="punch"&&!j.combo){j.combo=true;floats(e.x,e.y-18,j.name+" × ぴょんぴー　ナイスコンビ！")}}
   function draw(){const j=state.liveActions?.active;if(!j)return;
@@ -91,9 +100,9 @@ const LiveAssists=(()=>{
     if(k==="freeze"){size=66;iy=y+10;ctx.globalAlpha=Math.min(1,Math.max(.1,(j.end-j.t)*2))}
     if(k==="slow"){size=40;ix=x-28;iy=y-14+2*Math.sin(j.t*8)}
     const img=art[k];const h=img.naturalWidth?size*img.naturalHeight/img.naturalWidth:size;
-    if(img.complete&&img.naturalWidth){ctx.save();ctx.translate(ix,iy);ctx.rotate(angle);ctx.drawImage(img,-size/2,-h/2,size,h);ctx.restore()}
+    if(img.complete&&img.naturalWidth){ctx.save();ctx.translate(ix,iy);ctx.rotate(angle);if(k==="train"&&j.dir<0)ctx.scale(-1,1);ctx.drawImage(img,-size/2,-h/2,size,h);ctx.restore()}
     ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.strokeStyle="#463353";ctx.lineWidth=3;ctx.fillStyle="white";
     const label=j.name, tx=clamp(ix,v.l+50,v.r-50),ty=clamp(iy-h/2-3,v.t+13,v.b-7);ctx.strokeText(label,tx,ty);ctx.fillText(label,tx,ty);ctx.restore();
   }
-  return {hasRoom,request,update,draw,support,combo,slowed:()=>state.liveActions?.active?.k==="slow"};
+  return {hasRoom,request,update,draw,carry,support,combo,slowed:()=>state.liveActions?.active?.k==="slow"};
 })();

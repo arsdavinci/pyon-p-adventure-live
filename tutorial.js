@@ -13,7 +13,7 @@
     ],
     stomped: [
       ["pyon", "あれ？ 踏んだのに、こいつやられんじょ！ ふつうのゲームじゃったら、踏んだら倒せるもんでないか？", "Huh? I stomped it and it's still up! In most games, stomping beats them!"],
-      ["yana", "この宇宙の敵は、踏まれてもひよるだけです。目を回しとるあいだは、さわっても平気ですけん。", "Enemies here just get dizzy when stomped. While they're dizzy, touching them is safe."],
+      ["yana", "この宇宙の敵は、踏むと目を回します。その間は、触れても大丈夫です。", "Enemies here just get dizzy when stomped. While they're dizzy, touching them is safe."],
       ["yana", "とどめは光線銃です。X か Y で撃ってみてください。", "Finish it with your ray gun. Press X or Y to shoot."]
     ],
     // 撃つ練習で、X・Y 以外を押したり、なかなか撃たなかったりしたとき（順番に、だんだん荒くなる）
@@ -26,7 +26,7 @@
     nagAuto: [["yana", "私が勝手に押します！", "Fine, I'll press it myself!"]],
     defeated: [
       ["pyon", "やったじょ！ 踏んでひよらせて、撃ってとどめじゃな。", "Got it! Stomp to make them dizzy, then shoot to finish!"],
-      ["yana", "そのとおりです。ここからは、自由に進んでください。", "Exactly. From here on, go wherever you like."]
+      ["yana", "ここからは、自由に進んでください。", "Exactly. From here on, go wherever you like."]
     ],
     // 倒したすぐあとに、ダッシュのしかたも教える。「B」のところは、せっていのダッシュのボタン（キーボードは Shift）に合わせて出す
     dash: [
@@ -453,7 +453,7 @@
       case "talkDone":
         if (!talkSaid) {
           // 「やったじょ！」のあとに、ダッシュのしかたもつづけて教える
-          Chat.say([...LINES.defeated, ...dashLines()], true);
+          Chat.say([LINES.defeated[0],...LiveTeam.firstTips(),...LINES.defeated.slice(1),...dashLines()], true);
           talkSaid = true;
           return true;
         }

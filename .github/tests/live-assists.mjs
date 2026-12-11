@@ -49,7 +49,7 @@ console.log('guide images, area transfer, fresh round, unknown gift, ID priority
 
 for(let k=12;k<17;k++){
  await ev(`events.push({at:Date.now(),seq:events.length+1,type:'gift',giftId:${ids[k]},count:1,name:'test'})`);await new Promise(r=>setTimeout(r,1450));
- const actual=await ev(`(()=>{state.liveActions=null;state.items=[];tick();if(state.liveActions){Tutorial.active=()=>false;LiveAssists.update(.01);LiveAssists.update(1.51)}const i=state.items[0],d=i.delivery;updateItems(.3);drawItems();if(d.t<=0||d.t>=1)throw Error('no flight');updateItems(1.25);state.player.x=i.x;state.player.y=i.y;updateItems(.01);if(state.items.includes(i))throw Error('not collected');return i.shopId==='bomb'?bombStock():Shop.has(i.shopId)})()`);
+ const actual=await ev(`(()=>{state.liveActions=null;state.items=[];tick();if(state.liveActions){Tutorial.active=()=>false;LiveAssists.update(.01);LiveAssists.update(3.51)}const i=state.items[0],d=i.delivery;updateItems(.3);drawItems();if(d.t<=0||d.t>=1)throw Error('no flight');updateItems(1.25);state.player.x=i.x;state.player.y=i.y;updateItems(.01);if(state.items.includes(i))throw Error('not collected');return i.shopId==='bomb'?bombStock():Shop.has(i.shopId)})()`);
  assert.equal(actual,k===12?1:true);console.log('picked up',expected[k]);
  if(k===12)assert(await ev("(()=>{keys.add('KeyC');updateBombThrow(state.player);keys.delete('KeyC');return bombStock()===0&&state.beams.some(b=>b.bomb)})()"));
 }
@@ -67,9 +67,9 @@ console.log(await ev(`(()=>{
  e=setup('fish');LiveAssists.update(1.6);ok(e.y<90,'lift');LiveAssists.update(1.6);ok(e.y===140&&!e.liveHold,'release');
  e=setup('freeze');p.x=e.x;p.y=e.y-p.h+3;p.vy=40;LiveAssists.support(p,e.y-3);ok(p.grounded&&p.y+p.h===e.y,'ice floor');LiveAssists.update(4);ok(!e.liveHold&&!state.liveActions.active,'melt');
  setup('fish');state.liveActions=null;state.enemies=[];LiveAssists.request('fish','angler',()=>{});LiveAssists.request('train','rail',()=>{});LiveAssists.update(.02);
- ok(state.liveActions.active.k==='train'&&state.liveActions.queue[0].k==='fish','no empty cast or blocked train');LiveAssists.update(1.6);LiveAssists.update(6);ok(!state.liveActions.active&&state.liveActions.queue.length===1,'hold until target');
+ ok(state.liveActions.active.k==='train'&&state.liveActions.queue[0].k==='fish','no empty cast or blocked train');LiveAssists.update(3.6);LiveAssists.update(6);ok(!state.liveActions.active&&state.liveActions.queue.length===1,'hold until target');
  state.enemies=[flyerEnemy(126,140,90,180)];LiveAssists.update(.02);ok(state.liveActions.active.k==='fish','late target');
- e=setup('train');for(let i=0;i<100;i++)LiveAssists.update(.02);ok(e.hp===8,'train once');
+ e=setup('train');for(let i=0;i<185;i++)LiveAssists.update(.02);ok(e.hp===8,'train once');
  setup('slow');ok(LiveAssists.slowed(),'slow');LiveAssists.update(3);ok(!LiveAssists.slowed(),'release slow');startDirectCourse(0);ok(!state.liveActions,'round reset');
  return 'tutorial, lightning, dodge, combo, fishing, ice platform, train, slow and reset passed'
 })()`));ws.close()

@@ -204,10 +204,10 @@ window.STAGE_TALK = [
     solo: ["pyon", "氷の中に、なんか閉じこめられとる……？ むかしの宇宙人のおやつでないか？", "Something's frozen in the ice...? Some ancient alien's snack?"],
     talks: [
       [
-        ["yana", "わたし、ここで月西弁をひとつ覚えました。『ひやい』です。", "I learned a Moon-West word here. 'Hiyai.'"],
-        ["pyon", "おっ、冷たいって意味じゃな。使いこなしとるでないか。", "Oh, it means cold. You've got it down."],
-        ["yana", "ここ、ひやいですけん。", "It's real hiyai here, y'know."],
-        ["pyon", "……うつりすぎじゃ。", "...You're picking it up too much."]
+        ["yana", "外の気温は氷点下です。宇宙服の中は寒くありませんか？", "It is below freezing outside. Are you warm enough in your suit?"],
+        ["pyon", "吾輩はぬくいじょ。ヤナビスの手ぇはどうなん？", "I’m nice and warm. What about your hands?"],
+        ["yana", "私の手は温度計です。今、氷の温度を測っています。", "My hand is a thermometer. I am measuring the ice right now."],
+        ["pyon", "便利な手ぇしとるなあ。", "Now that’s a handy hand."]
       ],
       [
         ["pyon", "鏡みたいな氷に、吾輩がいっぱい映っとる。", "There's a ton of me reflected in the mirror ice."],
@@ -485,9 +485,9 @@ window.STAGE_TALK = [
     talks: [
       [
         ["yana", "ぴょんぴーさん、最初に会ったときのこと、覚えていますか？", "Pyon-P, do you remember when we first met?"],
-        ["pyon", "『まかしてほしいんじょ』って言うとったじゃろ。", "You said 'leave it to me, y'know.'"],
-        ["yana", "あれは、月西弁がうつったんです。", "That was the Moon-West dialect rubbing off."],
-        ["pyon", "最初の一言から、うつっとったんか。", "From your very first line?"]
+        ["pyon", "『私に任せてください』って言うとったじゃろ。", "You said, 'You can count on me.'"],
+        ["yana", "はい。今もその気持ちは変わりません。", "Yes. I still mean it."],
+        ["pyon", "ほな、今日も頼りにしとるじょ。", "Then I’m counting on you today, too."]
       ],
       [
         ["pyon", "ヤナビス、旅が終わったら何するん？", "Yanabisu, what'll you do when the trip is over?"],

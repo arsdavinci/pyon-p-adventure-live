@@ -4080,6 +4080,7 @@ function update(dt) {
     updateHud();
     return;
   }
+  LiveTeam.update(dt);
   LiveAssists.update(dt);
   updateMovingPlatforms(dt);
   updatePlayer(dt);
@@ -4284,7 +4285,7 @@ function bossWave(e) {
   for (let i = 0; i < n; i++) {
     if (i === gap || i === gap + 1) continue;
     const telegraph = 0.75 + i * 0.1;
-    state.bossHazards.push({ type: "eruption", x: startX + dir * i * 100, y: 492, w: 72, h: LAVA_PILLAR_H, telegraph, active: 0, life: telegraph + 0.7, owner: e.id });
+    state.bossHazards.push({ type: "eruption", magmaWave:true, x: startX + dir * i * 100, y: 492, w: 72, h: LAVA_PILLAR_H, telegraph, active: 0, life: telegraph + 0.7, owner: e.id });
   }
   playSfx("equip", e.x);
 }
@@ -4346,6 +4347,7 @@ function bossPickAction(e) {
     const v = score(a);
     if (v > best) { best = v; action = a; }
   }
+  action=LiveTeam.prefer(e,action);
   sc.last2 = sc.last;
   sc.last = action;
   sc.step += 1;
@@ -4365,6 +4367,7 @@ function bossStartAction(e) {
   const pcx = p.x + p.w / 2;
   const volley = (n, gap) => { sc.phase = "volley"; sc.n = n; sc.gap = gap; sc.t = 0; };
   const hold = t => { sc.phase = "hold"; sc.t = t; };
+  LiveTeam.open(e,sc.action);
   switch (sc.action) {
     case "orb": bossAimedOrbs(e, st >= 2 ? 3 : 2, st >= 2 ? 0.16 : 0.1, 190 + st * 15); bossRest(e); break;
     case "shard": bossAimedOrbs(e, st >= 2 ? 7 : 5, 0.2, 320 + st * 20, "ice", 13); bossRest(e); break;
@@ -4508,6 +4511,8 @@ function updateBossScript(e, dt) {
   const sc = e.script;
   const pcx = p.x + p.w / 2;
   const pcy = p.y + p.h / 2;
+  const trap=state.teamPlay?.opening;
+  if(trap?.b===e&&trap.k==="storm"&&trap.claimed&&trap.ttl>0&&sc.phase!=="roar"){e.vx=e.vy=0;e.invuln=Math.max(0,(e.invuln??0)-dt);return}
   const quick = sc.stage >= 2;
   const face = () => { e.facing = pcx < e.x + e.w / 2 ? -1 : 1; };
   const still = () => { e.vx = 0; if (sc.swim) e.vy = 0; };
@@ -4662,6 +4667,10 @@ function updateBossIntro(dt) {
 function advanceBossIntro() {
   if (state.mode !== "bossIntro" && state.mode !== "bossOutro") return false;
   if ((state.bossIntroTimer ?? 0) < 0.25) return true;
+  const briefBoss=state.enemies.find(e=>e.id===state.bossIntroBossId&&e.boss);
+  const notes=state.mode==="bossIntro"?LiveTeam.brief(briefBoss):[];
+  if(state.mode==="bossIntro"&&state.bossIntroStep>=1&&state.bossIntroStep<1+notes.length){state.bossIntroStep++;state.bossIntroTimer=0;playSfx("page");return true}
+  if(notes.length&&state.bossIntroStep>=2)LiveTeam.finishBrief(briefBoss);
   if ((state.bossIntroStep ?? 0) === 0 && state.mode !== "bossOutro") {
     state.bossIntroStep = 1;
     state.bossIntroTimer = 0;
@@ -5142,10 +5151,12 @@ function updateSwimmingPlayer(dt) {
   p.swimTilt = (p.swimTilt ?? 0) + (tiltTarget - (p.swimTilt ?? 0)) * Math.min(1, dt * 10);
 
   p.invincible = Math.max(0, p.invincible - dt);
-  p.x = clamp(p.x + p.vx * dt, 0, WORLD_WIDTH - p.w);
+  const swimFeet=p.y+p.h;
+  p.x = clamp(p.x + p.vx * dt+LiveAssists.carry(p), 0, WORLD_WIDTH - p.w);
   p.y = clamp(p.y + p.vy * dt, 58, worldBottom() - p.h - 42);
   resolveSeaGates(p);
   p.grounded = false;
+  if(state.liveActions?.active?.k==="train")LiveAssists.support(p,swimFeet);
   p.swimming = true;
   updateCamera(dt);
 }
@@ -5789,11 +5800,13 @@ function moveAndCollide(body, dt) {
   const solid = solidList();
   const oldX = body.x;
   body.x += body.vx * dt * (body===state.player && LiveAssists.slowed() ? .62 : 1);
+  if(body===state.player)body.x+=LiveAssists.carry(body);
   for (const s of solid) {
     if (s.profile && followGround(body, s, oldX)) continue;
     if (!hit(body, s)) continue;
-    if (body.vx > 0) body.x = s.x - body.w;
-    if (body.vx < 0) body.x = s.x + s.w;
+    const dx=body.x-oldX;
+    if (dx > 0) body.x = s.x - body.w;
+    if (dx < 0) body.x = s.x + s.w;
     body.vx = 0;
   }
 
@@ -5940,7 +5953,7 @@ function damageEnemy(e, amount = 1, pure = false) {
     // 変身中・ワープ中は無敵
     if ((e.invuln ?? 0) > 0) return;
     // 爆弾（pure）は、ボスのガードも魔王のバリアも通りぬける
-    if (!pure) amount = bossGuardedDamage(e, amount);
+    if (!pure) amount = e.teamOpen>0 ? amount*2 : bossGuardedDamage(e, amount);
     // 魔王のバリア：ふつうの光線銃は、ほとんど効かない
     if (!pure && e.finalBoss && !(hasEquippedWeapon() && isRideable(state.weaponPower))) {
       amount *= FINAL_BOSS_GUN_RATE;
@@ -6307,7 +6320,7 @@ function updateBossHazards(dt) {
     } else if (h.type === "eruption") {
       h.active -= dt;
       const hitbox = rect(h.x - h.w / 2, eruptionBaseY() - h.h, h.w, h.h);
-      if (h.active > 0 && hit(hitbox, p)) damagePlayer(false, state.enemies.find(e => e.id === h.owner));
+      if (h.active > 0 && !(h.magmaWave&&state.liveActions?.active?.rider) && hit(hitbox, p)) damagePlayer(false, state.enemies.find(e => e.id === h.owner));
     }
   }
   state.bossHazards = (state.bossHazards ?? []).filter(h => h.life > 0 && h.y < worldBottom() + 120);
@@ -6989,7 +7002,12 @@ function playerMuzzle(p) {
   return { x: s.x + Math.cos(a) * 30, y: s.y + Math.sin(a) * 30 };
 }
 
-function shootBeam(owner, x, y, dir, aimAngle = null) {
+function shootBeam(owner,x,y,dir,aimAngle=null){
+  const train=state.liveActions?.active,mark=owner==="player"&&train?.rider&&train.team?.ttl>0?train.team:null;
+  const n=state.beams.length;emitWeaponBeam(owner,x,y,dir,aimAngle);
+  if(mark)for(let i=n;i<state.beams.length;i++)state.beams[i].teamTrain=mark;
+}
+function emitWeaponBeam(owner, x, y, dir, aimAngle = null) {
   if (owner === "player" && !hasEquippedWeapon()) return;
   let stage = owner === "player" ? weaponStage() : enemyWeaponStage(owner);
   // ふつうの敵の弾は、星が進むほど少しずつ速く・遠くまで（前は持っている武器の番号しだいで、ばらばらだった）
@@ -7751,6 +7769,7 @@ function enemyWeaponStage(owner) {
 
 function updateBeams(dt) {
   for (const b of state.beams) {
+    if(b.life<=0)continue;
     if (b.homing) updateHomingMissile(b, dt);
     if (b.grav) b.vy += b.grav * dt;
     let stepX = b.vx * dt;
@@ -7805,6 +7824,7 @@ function updateBeams(dt) {
       : rect(b.x, b.y, b.w, b.h);
     b.hitRect = beamRect;
     if (b.owner === "player") {
+      if(LiveTeam.beam(beamRect,b)){b.life=0;continue}
       if (!b.bubble && !b.bomb) FX.beamTrail(b);
       // 敵の弾とぶつかったら、おたがいに消える（撃って防げる。爆弾は弾をすりぬける）
       if (!b.bomb) for (const other of state.beams) {
@@ -7843,6 +7863,8 @@ function updateBeams(dt) {
         if (!e.alive || e.tutorialHidden || !hit(beamRect, e)) continue;
         // ワープで消えているあいだの魔王には当たらない
         if (e.boss && (e.fade ?? 1) < 0.5) continue;
+        if(e.boss&&b.teamTrain?.b===e&&b.teamTrain.ttl>0&&Math.abs(b.teamTrain.y-(beamRect.y+beamRect.h/2))<27+beamRect.h/2)continue;
+        if(LiveTeam.starShot(e,Math.sign(b.vx))){b.life=0;break}
         LiveAssists.combo(e);
         if (b.bubble) {
           // 空気鉄砲：ダメージはなく、ひよらせるだけ（うばわれた武器は落とす）
@@ -9122,7 +9144,7 @@ function draw() {
       if (inGameplay() || mode === "paused") drawGearHud();
       drawHpMeter();
       drawOxygenMeter();
-      drawBossHpMeter();
+      drawBossHpMeter();LiveTeam.hud();
     }
     if (mode === "bossIntro" || mode === "bossOutro") drawBossIntroOverlay();
     if (mode === "stageClear") Story.drawStageClear();
@@ -9188,7 +9210,7 @@ function drawGameWorld() {
   drawFlag();
   drawBeams();
   drawEnemies();
-  if(!title)LiveAssists.draw();
+  if(!title){LiveAssists.draw();LiveTeam.draw()}
   if (!title) {
     ctx.save();
     if(window.liveGiant?.()) {
@@ -9807,6 +9829,7 @@ function drawBossIntroOverlay() {
     ? (state.bossOutroBoss ?? { bossKind: state.bossOutroKind ?? 0, finalBoss: !!state.bossOutroFinal, x: 0, y: 0, w: 86, h: 86 })
     : state.enemies.find(e => e.id === state.bossIntroBossId && e.alive) ?? state.enemies.find(e => e.boss && e.alive);
   if (!boss) return;
+  if(state.mode==="bossIntro"&&state.bossIntroStep>=2){const rows=LiveTeam.brief(boss),i=state.bossIntroStep-2;if(rows[i]){LiveTeam.drawBrief(rows[i],i,rows.length);return}}
   const timer = state.bossIntroTimer ?? 0;
   const outro = state.mode === "bossOutro";
   const kind = outro ? (state.bossOutroKind ?? 0) : (boss.bossKind ?? 0);
