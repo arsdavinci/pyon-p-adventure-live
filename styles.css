@@ -2547,3 +2547,6 @@ body[data-layout="handheld"][data-orient="port"] .guideTrack .burst { font-size:
 .live-chat-box.review .live-chat-stack{position:static}
 .live-chat-box.review .live-chat-balloon p{display:block}
 @media(prefers-reduced-motion:reduce){.live-chat-line{transition:none}}
+.live-chat-box .live-chat-balloon{padding:2px 4px;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.live-chat-box .live-chat-balloon p{font:500 clamp(7px,1.6vw,10px)/1.2 system-ui}
+.live-chat-box .live-chat-balloon strong{font:650 clamp(6.5px,1.55vw,9px)/1.2 system-ui}
