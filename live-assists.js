@@ -7,17 +7,22 @@ const LiveAssists=(()=>{
   const view=()=>{const z=state.viewZoom??ZOOM;return {l:state.camera,r:state.camera+canvas.width/z,t:state.cameraY,b:state.cameraY+canvas.height/z}};
   function targets(boss=false){const v=view();return state.enemies.filter(e=>e.alive&&(!e.boss||(boss&&state.bossIntroPlayed&&state.mode==="playing"))&&!e.tutorialHidden&&!e.liveHold&&e.x<v.r&&e.x+e.w>v.l&&e.y<v.b&&feet(e)>v.t)}
   const floats=(x,y,s)=>FX.floater(x,y,s,{color:"#fff3bc",stroke:"#543565",size:15,life:1.5});
+  const hasRoom=k=>(state.liveActions?.queue??[]).filter(j=>j.k===k).length<20;
   function request(k,name,drop,unit){const a=state.liveActions??={queue:[],active:null,gap:0};
-    if(a.queue.length<20)a.queue.push({k,name,drop,unit,wait:0});}
+    a.queue.push({k,name,drop,unit});}
   function update(dt){
     const a=state.liveActions;if(!a||Tutorial.active())return;
     const p=state.player,v=view();
     a.prankRest=Math.max(0,(a.prankRest||0)-dt);
     if(!a.active){
       if((a.gap-=dt)>0||!a.queue.length)return;
-      const slot=a.queue.findIndex(j=>!["slow","storm"].includes(j.k)||!a.prankRest);if(slot<0)return;
-      const j=a.queue[slot],e=targets(j.k==="zap").sort((a,b)=>Math.abs(center(a)-center(p))-Math.abs(center(b)-center(p)))[0];
-      if(!e&&["zap","punch","fish"].includes(j.k)&&(j.wait+=dt)<3)return;
+      const normal=targets(),withBoss=targets(true);
+      const slot=a.queue.findIndex(j=>{
+        if(["slow","storm"].includes(j.k)&&a.prankRest)return false;
+        if(j.k==="zap")return withBoss.length>0;
+        return !["punch","fish"].includes(j.k)||normal.length>0;
+      });if(slot<0)return;
+      const j=a.queue[slot],e=(j.k==="zap"?withBoss:normal).sort((a,b)=>Math.abs(center(a)-center(p))-Math.abs(center(b)-center(p)))[0];
       a.queue.splice(slot,1);const x=e?center(e):clamp(center(p)+95,v.l+28,v.r-28), y=e?e.y:p.y;
       Object.assign(j,{t:0,x,y,e,startY:y,lastX:v.l-90,touched:new Set()});
       if(["slow","storm"].includes(j.k)){j.x=center(p);j.y=feet(p)}
@@ -90,5 +95,5 @@ const LiveAssists=(()=>{
     ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.strokeStyle="#463353";ctx.lineWidth=3;ctx.fillStyle="white";
     const label=j.name, tx=clamp(ix,v.l+50,v.r-50),ty=clamp(iy-h/2-3,v.t+13,v.b-7);ctx.strokeText(label,tx,ty);ctx.fillText(label,tx,ty);ctx.restore();
   }
-  return {request,update,draw,support,combo,slowed:()=>state.liveActions?.active?.k==="slow"};
+  return {hasRoom,request,update,draw,support,combo,slowed:()=>state.liveActions?.active?.k==="slow"};
 })();

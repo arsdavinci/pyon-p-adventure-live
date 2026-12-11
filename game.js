@@ -2972,8 +2972,15 @@ function enterArea(to, spawnX) {
         coins: state.coinItems.map((c, i) => (c.taken ? i : -1)).filter(i => i >= 0),
         blocks: blocks.map((b, i) => (b.breakable && b.broken && b.phase === undefined ? i : -1)).filter(i => i >= 0)
       };
+      const previousRoom=state;
       courses[currentCourse] = areas[to];
       state = newState();
+      state.liveRound=previousRoom.liveRound??(previousRoom.liveRound={});
+      if(previousRoom.liveActions){
+        const {queue,prankRest}=previousRoom.liveActions;
+        state.liveActions={queue,active:null,gap:.3,prankRest};
+
+      }
       restoreCampaignSnapshot(keep);
       state.time = time;
       state.keys = keys;
@@ -3020,6 +3027,8 @@ function enterArea(to, spawnX) {
       p.grounded = true;
       p.invincible = 0.6;
       updateCamera(0, true);
+      const departingAssist=previousRoom.liveActions?.active;
+      if(departingAssist?.k==="train"&&!departingAssist.dropped)departingAssist.drop();
       lastTime = performance.now();
     }
   });

@@ -53,7 +53,7 @@
     for(const id of ids)byId.set(id,gift);
     for(const name of [label,...aliases])byName.set(normalize(name),gift);
   }
-  const pending=[];
+  const pending=[]; const round=()=>state.liveRound??(state.liveRound={});
   const playing=()=>typeof state!=="undefined"&&state.mode==="playing";
   window.liveGiant=()=>playing()&&performance.now()<giantUntil;
   function notify(text){
@@ -67,6 +67,17 @@
   function landing(){
     const p=state.player,zoom=state.viewZoom??ZOOM,width=canvas.width/zoom;
     const center=p.x+p.w/2,side=center-state.camera<width*.65?1:-1;
+    // Swimming ignores the decorative seabed. Land gifts in reachable water
+    // on our side of a gate rather than underneath the swimming bounds.
+    if(isUnderwaterStage()){
+      const gates=state.seaGates??[];
+      for(const dx of [96*side,-96*side,0]){
+        const x=clamp(center+dx,18,WORLD_WIDTH-18);
+        if(gates.some(g=>g.x<Math.max(x+16,center)&&g.x+g.w>Math.min(x-16,center)))continue;
+        return {x,y:clamp(p.y+p.h/2+14,86,worldBottom()-50)};
+      }
+      return {x:center,y:p.y+p.h/2+14};
+    }
     for(const sign of [side,-side]){
       for(const delta of [155,105,70,205,36,0]){
         const x=center+delta*sign;
@@ -115,7 +126,9 @@
       const item=state.items.at(-1);item.type=effect;item.giftSender=name;item.delivery={fromX,fromY,x:target.x-14,y:target.y-28,t:0};
     }
   }
+  function syncRound(){if(lastState!==round()){lastState=round();reset()}}
   function accept(e){
+    syncRound();
     const now=performance.now();
     if(e.type==="comment"){
       if(e.text) ViewerChat.enqueue(e);
@@ -130,18 +143,19 @@
     ViewerChat.enqueue({type:"gift",name:e.name,avatar:e.avatar,text:(gift?.label||e.gift||"ギフト")+" ×"+count+" を贈りました"});
     if(!playing())showReceipt(e,gift);
     const name=String(e.name||"視聴者").slice(0,18);
-    if(gift)pending.push({unit:Number(e.unitCoins)||0,owner:playing()?state:null,effect:gift.effect,name,left:Math.max(1,Math.floor(Number(e.count)||1))});
+    if(gift)pending.push({unit:Number(e.unitCoins)||0,owner:playing()?round():null,effect:gift.effect,name,left:Math.max(1,Math.floor(Number(e.count)||1))});
 
   }
   setInterval(()=>{
-    if(lastState!==state){lastState=state;reset()}
+    syncRound();
     if(!playing()||document.hidden||!pending.length)return;
-    while(pending.length && pending[0].owner && pending[0].owner!==state)pending.shift();
-    if(!pending.length)return;
-    const job=pending[0];job.owner=state;
+    for(let i=pending.length-1;i>=0;i--)if(pending[i].owner&&pending[i].owner!==round())pending.splice(i,1);
+    const pos=pending.findIndex(j=>!String(j.effect).startsWith("assist:")||LiveAssists.hasRoom(j.effect.slice(7)));
+    if(pos<0)return;
+    const job=pending[pos];job.owner=round();
     const value=String(job.effect).startsWith("assist:")?job.left:job.effect==="coin"?Math.max(1,Math.ceil(job.left/20)):1;
     spawn(job.effect,job.name,value,null,job.unit);
-    job.left-=value;if(job.left<=0)pending.shift();
+    job.left-=value;if(job.left<=0)pending.splice(pos,1);
   },180);
   const delay=ms=>new Promise(r=>setTimeout(r,ms));
   async function json(url){
