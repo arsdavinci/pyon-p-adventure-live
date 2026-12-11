@@ -56,6 +56,7 @@ def record(event, kind, **data):
 async def receive_loop():
     global status,last_error
     failures = 0
+    retry_room_api = False
     while True:
         client = TikTokLiveClient(unique_id="@"+room)
 
@@ -85,13 +86,20 @@ async def receive_loop():
                    total=max(1,int(event.repeat_count or 1)))
         last_error = ""
         try:
-            await client.connect()
+            override = None
+            if retry_room_api:
+                try:
+                    override = await client.web.fetch_room_id_from_api(room)
+                except Exception:
+                    pass
+            await client.connect(room_id=override)
         except Exception as error:
             last_error = type(error).__name__
             print("Connection:", last_error, flush=True)
         status = "waiting" if last_error in ("","UserOfflineError") else "error"
+        retry_room_api = not retry_room_api if last_error == "UserOfflineError" else False
         failures += 1
-        await asyncio.sleep(min(120, 15*failures))
+        await asyncio.sleep(min(45, 10*failures))
 
 async def feed(request):
     try:

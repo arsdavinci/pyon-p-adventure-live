@@ -2523,3 +2523,11 @@ body[data-layout="handheld"][data-orient="port"] .guideTrack .burst { font-size:
 .viewer-toast[hidden]{display:none}
 .viewer-toast .viewer-avatar{flex:none;width:36px;height:36px}
 .viewer-toast .viewer-bubble{background:#fff6ff}
+
+.game-wrap .viewer-toast{top:auto;bottom:1.5%;left:1.4%;width:26%;max-height:48%;box-sizing:border-box;overflow:hidden;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 4px;padding:4px 5px;border-radius:8px;background:#231d39ed;color:white;align-items:center;z-index:9}
+.game-wrap .viewer-toast[hidden]{display:none}
+.game-wrap .viewer-toast .viewer-avatar{grid-column:1;width:clamp(16px,3.8vw,30px);height:auto;aspect-ratio:1;border:1px solid #d8c1ff;font-size:12px;display:grid;place-items:center}
+.game-wrap .viewer-toast .viewer-bubble{display:contents}
+.game-wrap .viewer-toast strong{grid-column:2;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 clamp(9px,2vw,14px)/1.2 system-ui;color:#eedbff}
+.game-wrap .viewer-toast p{grid-column:1/-1;min-height:0;margin:0;overflow-wrap:anywhere;font:650 clamp(10px,2.5vw,16px)/1.25 system-ui;color:white}
+#liveBuild{font:700 clamp(8px,1.9vw,12px)/1 system-ui;color:#ffe2bc;white-space:nowrap}

@@ -1,6 +1,6 @@
 (() => {
   const queue = [];
-  const row = document.querySelector(".comm-chat");
+
   const fallback = document.createElement("div");
   fallback.className = "viewer-toast";
   document.querySelector(".game-wrap").append(fallback);
@@ -35,13 +35,11 @@
     serial++;
     clearTimeout(timer);
     if (reading) { reading = null; synth.cancel(); }
-    avatar.remove(); bubble.remove(); row.classList.remove("viewer-active");
+    avatar.remove(); bubble.remove();
     fallback.hidden = true; mounted = false;
   }
   function mount() {
-    const panel = Chat.usingPanel();
-    if (panel) { row.insertBefore(avatar,row.firstChild); avatar.after(bubble); row.classList.add("viewer-active"); }
-    else { fallback.append(avatar,bubble); fallback.hidden=false; }
+    fallback.append(avatar,bubble); fallback.hidden=false;
     mounted = true;
     avatar.replaceChildren(document.createTextNode([...current.name][0] || "★"));
     if (/^https:\/\//i.test(current.avatar || "")) {
@@ -68,7 +66,7 @@
     if(document.hidden || state.mode!=="playing" || Tutorial.muteChat() || !Chat.viewerSlotFree()) {
       if(mounted) hide(); return;
     }
-    if(mounted && (row.contains(avatar)!==Chat.usingPanel() || audioStarted && !audioOn())) hide();
+    if(mounted && audioStarted && !audioOn()) hide();
     if(!mounted){current ||= queue.shift();mount();}
   }
   fallback.hidden=true;

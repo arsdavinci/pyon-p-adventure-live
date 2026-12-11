@@ -78,7 +78,7 @@
       }
       const side=p.x-state.camera<w/2?1:-1;
       const x=clamp(p.x+side*(145+Math.random()*90),state.camera+22,state.camera+w-52);
-      const e=flyerEnemy(x,Math.max(state.cameraY+24,p.y-95-Math.random()*45),x-75,x+75);
+      const e=flyerEnemy(x,clamp(p.y-95-Math.random()*45,(state.cameraY??0)+24,(state.cameraY??0)+canvas.height/z-64),x-75,x+75);
       e.id=Math.max(0,...state.enemies.map(e=>e.id??0),...waiting.map(e=>e.id))+1;
       e.gunCooldown=1;e.enemyKind=effect==="ice"?2:Math.floor(Math.random()*5);e.liveMock=true;e.giftSender=name;
       (Tutorial.active()?waiting:state.enemies).push(e);return;
@@ -127,7 +127,7 @@
   }
   document.addEventListener("visibilitychange",()=>{epoch++});
   async function poll(){
-    let failures=0;
+    let failures=0, lastGift="";
     while(true){
       if(document.hidden){await delay(1200);continue}
       try{
@@ -140,7 +140,9 @@
         const current=epoch;
         const f=await json(endpoint+"/feed?after="+(seq??0));
         if(document.hidden||current!==epoch)continue;
-        status.textContent=f.status==="connected"?"LIVE接続中 @"+channel:f.status==="error"?"受信エラー":"配信接続待ち @"+channel;
+        const incoming=f.events.findLast ? f.events.findLast(e=>e.type==="gift") : [...f.events].reverse().find(e=>e.type==="gift");
+        if(incoming)lastGift=" · #"+incoming.giftId;
+        status.textContent=f.status==="connected"?"LIVE接続中 💬"+(f.counts?.comment??0)+" 🎁"+(f.counts?.gift??0)+lastGift:f.status==="error"?"LIVE受信エラー":"配信待ち @"+channel;
         if(seq===null||f.session!==session){
           seq=0;session=f.session;
           try{const saved=JSON.parse(sessionStorage.getItem(cursorKey));
@@ -155,7 +157,7 @@
       }catch{
         status.textContent="LIVE未接続";
         if(++failures>=3){endpoint="";seq=null;failures=0}
-        await delay(endpoint?4000:60000);
+        await delay(endpoint?3500:10000);
       }
     }
   }
