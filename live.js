@@ -2,10 +2,21 @@
   const status=document.querySelector("#connection");
   const meter=document.querySelector("#meter");
   const note=document.querySelector("#thanks");
-  const channel=new URLSearchParams(location.search).get("live");
+  const channel=new URLSearchParams(location.search).get("live")||"moonians0422";
   if(channel!=="moonians0422"){status.textContent="ギフト早見表・単体プレイ";return}
   let gauge=0,giantUntil=0,cheerAfter=0,lastState,endpoint="",session="",seq=null,epoch=0;
-  let noteTimer;
+  let noteTimer,receiptTimer;
+  const opened=Date.now(),cursorKey="pyonpy-live-cursor:"+channel;
+  const receipt=document.createElement("div");
+  receipt.id="giftReceipt";receipt.setAttribute("role","status");
+  document.querySelector(".game-wrap").append(receipt);
+  function showReceipt(e,effect){
+    const art={coin:"rose",enemy:"fish",ice:"snow",hp:"heart",manju:"berry",2:"flute",3:"gun",12:"galaxy",fire:"fire",8:"wolf",17:"light",26:"fest"};
+    const key=art[effect]||"rose",img=new Image();img.src="assets/live-guide/"+key+".webp";img.alt="";
+    receipt.replaceChildren(img,document.createTextNode(String(e.name||"視聴者").slice(0,18)+" さんから "+String(e.gift||"ギフト").slice(0,24)+" ×"+(e.count||1)+(playing()?"！":"（プレイ開始でお届け）")));
+    receipt.classList.remove("arrived");void receipt.offsetWidth;receipt.classList.add("arrived");
+    clearTimeout(receiptTimer);receiptTimer=setTimeout(()=>receipt.classList.remove("arrived"),3600);
+  }
   const aliases=[
     ["coin","バラ","Rose"],["enemy","びっくりした魚","Surprised Fish","Surprised Fish!"],
     ["manju","いちごチョコ","Chocolate Strawberry","Chocolate Strawberries"],
@@ -24,7 +35,7 @@
     noteTimer=setTimeout(()=>note.textContent="",2600);
   }
   function reset(){
-    gauge=0;giantUntil=cheerAfter=0;pending.length=0;
+    gauge=0;giantUntil=cheerAfter=0;
     meter.textContent="「応援」とコメントしてね　0/5";
   }
   function landing(){
@@ -67,21 +78,21 @@
       state.items.push({type:"power",weaponPower:effect,giftSender:name,x:fromX,y:fromY,w:28,h:28,vx:0,vy:0,life:9999,
         delivery:{fromX,fromY,x:target.x-14,y:target.y-28,t:0}});
     }else{
-      spawnItem(target.x,target.y-65,effect);
-      const item=state.items.at(-1);item.type=effect;item.giftSender=name;
+      spawnItem(fromX,fromY,effect);
+      const item=state.items.at(-1);item.type=effect;item.giftSender=name;item.delivery={fromX,fromY,x:target.x-14,y:target.y-28,t:0};
     }
   }
   function accept(e){
-    if(!playing())return;
     const now=performance.now();
     if(e.type==="comment"){
-      if(now<cheerAfter||now<giantUntil)return;
+      if(!playing()||now<cheerAfter||now<giantUntil)return;
       cheerAfter=now+650;
       if(++gauge===5){gauge=0;giantUntil=now+7000;notify("みんなの応援で巨大化！")}
       meter.textContent="「応援」とコメントしてね　"+gauge+"/5";return;
     }
-    const effect=effects.get(normalize(e.gift))??(e.giftId===5655?"coin":undefined);
-    if(effect===undefined){notify("ギフト受信："+String(e.gift||e.giftId).slice(0,20));return}
+    if(e.type!=="gift")return;
+    const effect=effects.get(normalize(e.gift))??"coin";
+    showReceipt(e,effect);
     const name=String(e.name||"視聴者").slice(0,18);
     pending.push({effect,name,left:Math.max(1,Math.floor(Number(e.count)||1))});
     notify(name+"さん、ありがとう！");
@@ -100,7 +111,7 @@
     try{const r=await fetch(url,{cache:"no-store",signal:c.signal});if(!r.ok)throw Error();return await r.json()}
     finally{clearTimeout(timer)}
   }
-  document.addEventListener("visibilitychange",()=>{epoch++;seq=null;pending.length=0});
+  document.addEventListener("visibilitychange",()=>{epoch++});
   async function poll(){
     let failures=0;
     while(true){
@@ -112,14 +123,21 @@
           if(!p||Date.now()-Date.parse(d.created_at)>65*60000||!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(p.url))throw Error();
           endpoint=p.url;seq=null;
         }
-        const current=epoch,baseline=seq===null;
-        const f=await json(endpoint+"/feed"+(baseline?"":"?after="+seq));
+        const current=epoch;
+        const f=await json(endpoint+"/feed?after="+(seq??0));
         if(document.hidden||current!==epoch)continue;
-        status.textContent=f.status==="connected"?"LIVE接続中":"配信接続待ち";
-        if(!baseline&&f.session===session&&playing()&&lastState===state){
-          for(const e of f.events)if(e.seq>seq){seq=e.seq;accept(e)}
+        status.textContent=f.status==="connected"?"LIVE接続中 @"+channel:f.status==="error"?"受信エラー":"配信接続待ち @"+channel;
+        if(seq===null||f.session!==session){
+          seq=0;session=f.session;
+          try{const saved=JSON.parse(sessionStorage.getItem(cursorKey));
+            if(saved?.session===session&&Date.now()-saved.time<120000)seq=saved.seq;
+            else for(const e of f.events)if(e.at<opened)seq=Math.max(seq,e.seq);
+          }catch{}
         }
-        session=f.session;seq=f.seq;failures=0;await delay(1100);
+        for(const e of f.events)if(e.seq>seq){accept(e);seq=e.seq}
+        seq=Math.max(seq,f.seq);
+        try{sessionStorage.setItem(cursorKey,JSON.stringify({session,seq,time:Date.now()}))}catch{}
+        failures=0;await delay(1100);
       }catch{
         status.textContent="LIVE未接続";
         if(++failures>=3){endpoint="";seq=null;failures=0}

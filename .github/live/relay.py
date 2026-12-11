@@ -1,4 +1,5 @@
 """Read-only relay for one authorised LIVE rehearsal. No client event ingestion."""
+import hashlib
 import asyncio
 import os
 import time
@@ -14,23 +15,46 @@ history = deque(maxlen=512)
 seq = 0
 status = "waiting"
 seen = {}
+combos = {}
+counts = {"comment": 0, "gift": 0}
+last_error = ""
 session = os.urandom(12).hex()
 
 def record(event, kind, **data):
     global seq
     key = str(event.base_message.message_id)
-    if key == "0" or key in seen:
+    if key == "0":
+        key = hashlib.sha256(bytes(event)).hexdigest()
+    key = (kind,key,data.get("total",0))
+    if key in seen:
         return
     seen[key] = True
     if len(seen) > 4096:
         del seen[next(iter(seen))]
+    if kind == "gift":
+        group = int(getattr(event,"group_id",0))
+        total = data.pop("total")
+        if group and event.gift.streakable:
+            combo = (group,event.user.unique_id,data["giftId"])
+            previous = combos.get(combo,0)
+            if total <= previous:
+                return
+            combos[combo] = total
+            if len(combos)>4096:
+                del combos[next(iter(combos))]
+            data["count"] = total-previous
+        elif event.gift.streakable and event.streaking:
+            return
+        else:
+            data["count"] = total
+    counts[kind] += 1
     seq += 1
     user = event.user
     history.append(dict(seq=seq, at=int(time.time()*1000), type=kind,
                         name=str(user.nickname or user.unique_id)[:24], **data))
 
 async def receive_loop():
-    global status
+    global status,last_error
     failures = 0
     while True:
         client = TikTokLiveClient(unique_id="@"+room)
@@ -55,15 +79,15 @@ async def receive_loop():
 
         @client.on(GiftEvent)
         async def gift(event):
-            if event.gift.streakable and event.streaking:
-                return
             record(event, "gift", giftId=int(event.gift.id), gift=event.gift.name,
-                   count=max(1,int(event.repeat_count or 1)))
+                   total=max(1,int(event.repeat_count or 1)))
+        last_error = ""
         try:
             await client.connect()
         except Exception as error:
-            print("Connection:", type(error).__name__, flush=True)
-        status = "waiting"
+            last_error = type(error).__name__
+            print("Connection:", last_error, flush=True)
+        status = "waiting" if last_error in ("","UserOfflineError") else "error"
         failures += 1
         await asyncio.sleep(min(120, 15*failures))
 
@@ -72,8 +96,8 @@ async def feed(request):
         after = int(request.query.get("after",seq))
     except ValueError:
         raise web.HTTPBadRequest()
-    events = [e for e in history if e["seq"]>after and time.time()*1000-e["at"]<12000]
-    return web.json_response(dict(session=session,seq=seq,status=status,events=events),
+    events = [e for e in history if e["seq"]>after and time.time()*1000-e["at"]<120000]
+    return web.json_response(dict(session=session,seq=seq,status=status,events=events,counts=counts,reason=last_error),
         headers={"Access-Control-Allow-Origin":"https://arsdavinci.github.io","Cache-Control":"no-store"})
 
 async def main():

@@ -8459,7 +8459,11 @@ function updateItems(dt) {
       item.x=d.fromX+(d.x-d.fromX)*d.t;
       item.y=d.fromY+(d.y-d.fromY)*d.t-4*d.t*(1-d.t)*105;
       item.grounded=d.t===1;
-      if(item.grounded && hit(state.player,item) && addWeaponStock(item.weaponPower))item.life=0;
+      if(item.grounded && hit(state.player,item)){
+        if(item.type==="power"){if(addWeaponStock(item.weaponPower))item.life=0}
+        else if(item.type==="manju"){stashBudouManju(item);item.life=0}
+        else if(item.type==="hp"){state.lives=Math.min(MAX_LIVES,state.lives+1);state.hp=MAX_HP;playSfx("snackStar",item.x);FX.starGet(item.x,item.y);item.life=0}
+      }
       continue;
     }
     if (underwater) {
