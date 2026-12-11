@@ -2257,16 +2257,10 @@ body[data-pad="switch"][data-layout="handheld"][data-orient="land"] .gb-frame-ar
 
 /* タイトルのロゴの右に、ゲームのバージョン（更新されたかが見てわかるように） */
 .game-version {
-  position: absolute;
-  /* 目立たないように、ロゴの帯の右はしの下に小さく */
-  top: 42.5%;
-  left: 64.5%;
-  color: rgba(255, 255, 255, 0.72);
-  font: 700 clamp(8px, 0.8vw, 11px) system-ui, sans-serif;
-  letter-spacing: 0.03em;
-  text-shadow: 0 1px 2px rgba(60, 40, 110, 0.5);
-  pointer-events: none;
-  z-index: 3;
+  position:absolute; right:1.4%; bottom:2%; max-width:23%;
+  display:grid; justify-items:end; text-align:right; pointer-events:none; z-index:6;
+  padding:2px 4px; border-radius:4px; color:#fff; background:rgba(53,39,73,.65);
+  font:600 clamp(7px,1.85vw,10px)/1.2 system-ui,sans-serif;
 }
 body:not([data-game-mode="title"]) .game-version {
   display: none;
@@ -2530,7 +2524,7 @@ body[data-layout="handheld"][data-orient="port"] .guideTrack .burst { font-size:
 .game-wrap .viewer-toast .viewer-bubble{display:contents}
 .game-wrap .viewer-toast strong{grid-column:2;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 clamp(9px,2vw,14px)/1.2 system-ui;color:#eedbff}
 .game-wrap .viewer-toast p{grid-column:1/-1;min-height:0;margin:0;overflow-wrap:anywhere;font:650 clamp(10px,2.5vw,16px)/1.25 system-ui;color:white}
-#liveBuild{position:absolute;top:100%;right:0;padding:1px 4px;border-radius:4px;background:#47345aab;color:white;font:600 clamp(8px,.8vw,11px)/1.2 system-ui;white-space:nowrap}
+#liveBuild{color:#fff1d9}
 .live-chat-box{position:absolute;left:1.4%;bottom:1.5%;width:48.6%;height:49%;z-index:9;display:flex;flex-direction:column;align-items:flex-start;pointer-events:none}
 .live-chat-box[hidden]{display:none}
 .live-chat-lane{position:relative;width:100%;flex:1;min-height:0;overflow:hidden;touch-action:none;pointer-events:auto;mask-image:linear-gradient(to bottom,transparent,#000 22%,#000);-webkit-mask-image:linear-gradient(to bottom,transparent,#000 22%,#000)}
