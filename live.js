@@ -1,14 +1,5 @@
 (()=>{
   const el=id=>document.getElementById(id);
-  const guide=document.getElementById("giftGuide");
-  const examples=Array.from(guide.querySelectorAll("li"),row=>
-    row.querySelector("b").textContent+" → "+row.lastChild.textContent.replace(/^↳ /,""));
-  let example=0;
-  setInterval(()=>{
-    if(document.hidden||guide.open)return;
-    example=(example+1)%examples.length;
-    document.getElementById("giftExample").textContent=examples[example];
-  },6000);
   const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
   let round=uid(),flower=null,nextGift=0,nextCheer=0,giant=0,gauge=0;
   const seen=new Set();
