@@ -19,9 +19,7 @@
   const GUIDE_SLOT = 176; // height in handheld artwork units
   const FIXED = GUIDE_SLOT + SRC.HOLE_T + (SRC.SCREEN_W * 9) / 16 + SRC.HUD + SRC.HOLE_B + SRC.CTRL_H - SRC.OVERLAP;
   const BLEED = 1.0; // 本体の横はばを画面の横はばにぴったり合わせる（左右が見切れないように）
-  const COMM_MIN = 120; // 会話だけ出せる高さ
-  const COMM_FULL = 236; // 会話＋そうび中の武器を出せる高さ
-  const COMM_TARGET = 200;
+  const COMM_FULL = 260; // 会話と装備を両方読める高さ
   const COMM_MAX = 300; // 会話の欄はこれ以上大きくしない（ゲーム画面を主役にする）
 
   const shell = document.querySelector(".shell");
@@ -120,32 +118,11 @@
     }
 
     const uWide = (availW * BLEED) / SRC.W; // 横幅いっぱいに使ったときの倍率
-    const uShort = availH / (FIXED - CROP_MAX); // 会話パネルなしで高さに収まる最大の倍率
-    let u;
-    let comm;
-    let crop;
-    if (uShort >= uWide) {
-      // スマホ：横幅で大きさが決まる。あまった高さを会話パネルに回す
-      u = uWide;
-      const free = availH / u - FIXED;
-      // 会話パネルは小さめにおさえる。あまった高さは本体の上（ステータスバーの下）に回す
-      crop = Math.min(CROP_MAX, Math.max(0, COMM_TARGET - free));
-      comm = Math.min(COMM_MAX, free + crop);
-      if (comm < COMM_MIN) {
-        comm = 0;
-        crop = Math.max(0, -free);
-      }
-    } else if (availW < 600) {
-      // スマホで高さが足りない：ゲーム画面の大きさを優先して会話パネルはなし
-      u = uShort;
-      comm = 0;
-      crop = CROP_MAX;
-    } else {
-      // タブレットなど：高さに合わせて本体ごと小さくして、会話パネルも出す
-      u = availH / (FIXED + COMM_TARGET);
-      comm = COMM_TARGET;
-      crop = 0;
-    }
+    // Reserve both rows first, including when Safari's toolbar reduces the viewport.
+    const u = Math.min(uWide, availH / (FIXED + COMM_FULL - CROP_MAX));
+    const free = availH / u - FIXED;
+    const crop = Math.min(CROP_MAX, Math.max(0, COMM_FULL - free));
+    const comm = Math.max(COMM_FULL, Math.min(COMM_MAX, free + crop));
 
     commSrc = comm;
     const total = (FIXED + comm) * u;
@@ -161,7 +138,7 @@
     shell.style.setProperty("--guide-slot", `${GUIDE_SLOT * u}px`);
     shell.style.setProperty("--gb-screen-h", `${screenH}px`);
     document.body.dataset.comm = comm > 0 ? "on" : "off";
-    document.body.dataset.commSize = comm >= COMM_FULL ? "full" : "chat";
+    document.body.dataset.commSize = "full";
   }
 
   // ---------- 横長のゲーム機（assets/gb-land.webp・2400×1200） ----------

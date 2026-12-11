@@ -11,11 +11,19 @@ await call('Page.addScriptToEvaluateOnNewDocument',{source:`window.calls=[];Obje
 await call('Page.navigate',{url:process.argv[2]});const wait=t=>new Promise(r=>setTimeout(r,t));
 for(let i=0;i<80;i++){await wait(150);if(await ev("!!document.querySelector('.face-switch')"))break}
 await ev("startDirectCourse(0);Tutorial.reset();updateHud()");assert.equal(await ev('calls.length'),0);
+async function checkEquipment(){
+ for(const [width,height] of [[375,620],[390,710],[390,844]]){
+ await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:2,mobile:true});await wait(250);
+ const check=await ev(`(()=>{const rect=q=>document.querySelector(q)?.getBoundingClientRect(), gear=rect('.comm-gear button'), hint=rect('#commWeaponHint'), chat=rect('.comm-chat'),cam=rect('.face-dock'),guide=rect('#livePanel');return document.body.dataset.commSize==='full'&&gear?.width>0&&hint?.height>0&&document.querySelector('#commWeaponHint').textContent.length>0&&chat.bottom<=hint.top&&hint.right<=gear.left+2&&gear.right<=cam.left+2&&gear.bottom<guide.top})()`);
+ assert(check,'equipment, hint, camera and gift strip at '+width+'x'+height);
+ }}
+await checkEquipment();
 await ev("document.querySelector('.face-switch').click()");
 for(let i=0;i<100;i++){await wait(200);if(await ev("!document.querySelector('.face-screen canvas').hidden"))break}
 console.log(await ev("({calls:calls.length,ready:document.querySelector('video').readyState,cam:!!document.querySelector('.cam-active'),note:document.querySelector('.face-notice').textContent,mode:document.body.dataset.gameMode})"));
 assert(await ev("!!document.querySelector('.cam-active')&&!document.querySelector('.face-screen canvas').hidden&&calls[0].audio===false"));
 assert(await ev("document.querySelector('.comm-chat').getBoundingClientRect().right<=document.querySelector('.face-dock').getBoundingClientRect().left+1"));
+await checkEquipment();
 if(process.argv[4]){
  const clip=await ev("(()=>{const r=document.querySelector('#commPanel').getBoundingClientRect();return {x:r.left+scrollX,y:r.top+scrollY,width:r.width,height:r.height,scale:2}})()");
  const shot=await call("Page.captureScreenshot",{format:"png",clip,captureBeyondViewport:true});
