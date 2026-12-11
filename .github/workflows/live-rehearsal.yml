@@ -1,0 +1,57 @@
+name: LIVE game rehearsal
+on: workflow_dispatch
+permissions:
+  contents: read
+  deployments: write
+concurrency:
+  group: moonians0422-live
+  cancel-in-progress: true
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Prepare relay
+        run: |
+          python -m pip install -q TikTokLive==6.6.5 aiohttp
+          curl -fsSL https://github.com/cloudflare/cloudflared/releases/download/2026.12.0/cloudflared-linux-amd64 -o /tmp/live-tunnel
+          echo '55a73f40dfac9bee4a3bde83d8e8ff9364ba35816c4921adca949dc4fb9ba3ef  /tmp/live-tunnel' | sha256sum -c
+          chmod +x /tmp/live-tunnel
+      - name: Start read-only event feed
+        env:
+          EULER_API_KEY: ${{ secrets.EULER_API_KEY }}
+        run: |
+          test -n "$EULER_API_KEY"
+          python -u .github/live/relay.py > /tmp/live-log 2>&1 &
+          for i in {1..25}; do curl -fsS http://localhost:8080/feed >/dev/null && exit 0; sleep 1; done
+          exit 1
+      - name: Register temporary test endpoint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          /tmp/live-tunnel tunnel --no-autoupdate --url http://127.0.0.1:8080 >/tmp/tunnel-log 2>&1 &
+          for i in {1..45}; do
+            host=$(grep -Eo 'https://[a-z0-9-]+\.trycloudflare\.com' /tmp/tunnel-log | head -1 || true)
+            if [[ -n "$host" ]] && curl -fsS "$host/feed" | jq -e '.session' >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS "$host/feed" | jq -e '.session' >/dev/null
+          jq -n --arg ref "$GITHUB_SHA" --arg url "$host" '{ref:$ref,environment:"live-rehearsal",auto_merge:false,required_contexts:[],transient_environment:true,production_environment:false,payload:{url:$url}}' | gh api "repos/$GITHUB_REPOSITORY/deployments" --input - --jq .id > /tmp/deployment-id
+      - name: Receive LIVE events for up to one hour
+        run: |
+          for i in {1..120}; do
+            curl -fsS http://localhost:8080/feed | jq -c '{status,seq}'
+            sleep 30
+          done
+      - name: Close session
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if test -s /tmp/deployment-id; then gh api "repos/$GITHUB_REPOSITORY/deployments/$(cat /tmp/deployment-id)/statuses" -f state=inactive >/dev/null; fi
