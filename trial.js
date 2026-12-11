@@ -16,12 +16,15 @@ function lastPlayableCourse() {
   "use strict";
 
   // 感想のとどけ先（ムーニアンズ公式サイトのお仕事フォームと同じ Zapier。作者にとどく）
-  const ENDPOINT = "";
+  const draftKey="pyonpLiveFeedbackDraftV1";
+  function draft(){try{return JSON.parse(localStorage.getItem(draftKey)||"null")}catch{return null}}
+  function storeDraft(){const f=root?.querySelector("form");if(!f)return;const d={stars};for(const k of ["nickname","good","bad","other"])d[k]=f.elements[k].value;try{localStorage.setItem(draftKey,JSON.stringify(d))}catch{}}
+
 
   const TEXT = {
     ja: {
-      badge: "体験版",
-      title: "体験版はここまで！",
+      badge: "TikTok LIVE版",
+      title: "みんなで第4ワールドクリア！",
       thanks: "マンタクイーンまで あそんでくれて、ほんとうにありがとう！",
       soonHead: "COMING SOON",
       soon: "ロボットキングのリングメカ工場、そして魔王星へ……。\nぴょんぴーの冒険のつづきは、ただいま制作中！ 楽しみに待っててね。",
@@ -45,8 +48,8 @@ function lastPlayableCourse() {
       toTitle: "タイトルにもどる"
     },
     en: {
-      badge: "DEMO",
-      title: "That's the end of the demo!",
+      badge: "TikTok LIVE",
+      title: "World 4 cleared together!",
       thanks: "Thank you so much for playing all the way to the Manta Queen!",
       soonHead: "COMING SOON",
       soon: "On to the Robot King's Ring Mecha Factory, and then the Demon Star...\nThe rest of Pyon-P's adventure is in the works. Stay tuned!",
@@ -129,11 +132,14 @@ function lastPlayableCourse() {
     root.querySelector("form").addEventListener("submit", send);
     root.querySelector(".trial-map").addEventListener("click", () => close("map"));
     root.querySelector(".trial-title-btn").addEventListener("click", () => close("title"));
+    const saved=draft();
+    if(saved){for(const k of ["nickname","good","bad","other"])root.querySelector("form").elements[k].value=saved[k]||"";stars=saved.stars||0}
+    root.querySelector("form").addEventListener("input",storeDraft);
     setStars(stars);
   }
 
   function setStars(n) {
-    stars = n;
+    stars = n;storeDraft();
     root?.querySelectorAll("[data-star]").forEach(b => {
       const on = +b.dataset.star <= n;
       b.classList.toggle("on", on);
@@ -149,7 +155,7 @@ function lastPlayableCourse() {
     r.hidden = false;
   }
 
-  function send(event) {
+  async function send(event) {
     event.preventDefault();
     const T = tx();
     const form = root.querySelector("form");
@@ -158,7 +164,7 @@ function lastPlayableCourse() {
     if (get("website") || Date.now() - opened < 2500) return; // ロボットよけ
     if (!stars && !get("good") && !get("bad") && !get("other")) { result(T.empty, false); return; }
     const device = typeof controlMode !== "undefined" ? controlMode : (document.body.dataset.controlMode ?? "");
-    const version = typeof GAME_VERSION !== "undefined" ? `Ver.1(${(GAME_VERSION / 100).toFixed(2)})` : "";
+    const version = document.getElementById("liveBuild")?.textContent || "LIVE";
     const message = [
       `【たのしかった】${stars ? "★".repeat(stars) + "☆".repeat(5 - stars) + `（${stars}/5）` : "えらばれていません"}`,
       `【よかったところ】\n${get("good") || "—"}`,
@@ -184,17 +190,20 @@ function lastPlayableCourse() {
     const button = root.querySelector(".trial-send");
     button.disabled = true;
     button.textContent = T.sending;
-    fetch(ENDPOINT, { method: "POST", mode: "no-cors", body }).then(() => {
-      form.querySelectorAll("input, textarea, [data-star]").forEach(el => { el.disabled = true; });
-      button.textContent = "✓";
-      result(T.sent, true);
-      try { Story.data.seen.trialFeedbackSent = true; Story.persist(); } catch (_) {}
-      if (typeof playSfx === "function") playSfx("stageClear");
-    }).catch(() => {
-      button.disabled = false;
-      button.textContent = T.send;
-      result(T.fail, false);
-    });
+    const endpoint=window.liveFeedbackEndpoint?.();
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),16000);
+    try{
+      if(!endpoint)throw Error("offline");
+      const reply=await fetch(endpoint,{method:"POST",body,signal:controller.signal,credentials:"omit"});
+      if(!reply.ok)throw Error("unavailable");
+      form.querySelectorAll("input, textarea, [data-star]").forEach(el=>el.disabled=true);
+      button.textContent="✓";result(T.sent,true);
+      try{localStorage.removeItem(draftKey);Story.data.seen.trialFeedbackSent=true;Story.persist()}catch{}
+      playSfx("stageClear");
+    }catch{
+      storeDraft();button.disabled=false;button.textContent=T.send;
+      result((language==="ja"?"未送信です。":"Not sent. ")+(draft()?(language==="ja"?"下書きはこの端末に保存しました。":"Draft saved on this device. "):"")+(language==="ja"?"LIVE接続後にもう一度送ってください。":"Reconnect to LIVE and try again."),false);
+    }finally{clearTimeout(timer)}
   }
 
   function open() {
@@ -218,6 +227,11 @@ function lastPlayableCourse() {
   // 体験版のおわり（星の海のボスをクリアしたあと）かどうか
   const isTrialEnd = courseIndex => TRIAL_EDITION && courses[courseIndex]?.bossStage && courses[courseIndex]?.worldIndex === TRIAL_LAST_WORLD;
 
+  document.addEventListener("DOMContentLoaded",()=>{
+    const panel=document.querySelector("#livePanel"),b=document.createElement("button");b.type="button";b.textContent="第4ワールドの感想";panel.append(b);
+    const sync=()=>{b.hidden=!(state?.mode==="title"&&(Story.data.seen.trialEndSeen||draft()?.good||draft()?.bad||draft()?.other||draft()?.stars))};
+    sync();setInterval(sync,750);b.addEventListener("click",open);
+  });
   window.TrialEnd = { open, close, isOpen: () => !!root, isTrialEnd };
 })();
 

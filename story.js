@@ -4,7 +4,7 @@
   "use strict";
 
   const TAU = Math.PI * 2;
-  const SAVE_KEY = "pyonpSaveV1";
+  const SAVE_KEY = "pyonpLiveSaveV1";
   const L = (ja, en) => (language === "ja" ? ja : en);
   const ok = im => !!im && im.complete && im.naturalWidth > 0;
   const ease = k => 1 - Math.pow(1 - Math.min(1, Math.max(0, k)), 3);
@@ -87,7 +87,7 @@
 
   function readSave() {
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
+      const raw = localStorage.getItem(SAVE_KEY) ?? localStorage.getItem("pyonpSaveV1");
       if (!raw) return blank();
       const d = Object.assign(blank(), JSON.parse(raw));
       if (!Array.isArray(d.completed)) d.completed = [];
@@ -137,7 +137,7 @@
 
   function resetSave() {
     data = blank();
-    try { localStorage.removeItem(SAVE_KEY); } catch (_) {}
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch (_) {}
   }
 
   function applyToGame() {
@@ -1401,6 +1401,7 @@
     completedCourses.add(currentCourse);
     unlockedCourse = Math.max(unlockedCourse, Math.min(currentCourse + 1, lastPlayableCourse()));
     campaignKeep = campaignSnapshotFromState();
+    data.liveCourse=unlockedCourse;
     persist();
     state.mode = "stageClear";
     FX.resetCombo();

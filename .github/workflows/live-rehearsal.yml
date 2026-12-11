@@ -25,6 +25,7 @@ jobs:
           chmod +x /tmp/live-tunnel
       - name: Start read-only event feed
         env:
+          LIVE_FEEDBACK_URL: ${{ secrets.LIVE_FEEDBACK_URL }}
           EULER_API_KEY: ${{ secrets.EULER_API_KEY }}
         run: |
           test -n "$EULER_API_KEY"

@@ -1,4 +1,5 @@
 """Read-only relay for one authorised LIVE rehearsal. No client event ingestion."""
+from feedback import feedback
 import hashlib
 import asyncio
 import os
@@ -82,7 +83,7 @@ async def receive_loop():
 
         @client.on(GiftEvent)
         async def gift(event):
-            record(event, "gift", giftId=int(event.gift.id), gift=event.gift.name,
+            record(event, "gift", giftId=int(event.gift.id), gift=event.gift.name,unitCoins=int(getattr(event.gift,"diamond_count",0) or 0),
                    total=max(1,int(event.repeat_count or 1)))
         last_error = ""
         try:
@@ -113,6 +114,7 @@ async def feed(request):
 async def main():
     app = web.Application()
     app.router.add_get("/feed",feed)
+    app.router.add_post("/feedback",feedback)
     runner = web.AppRunner(app, access_log=None)
     await runner.setup()
     await web.TCPSite(runner,"127.0.0.1",8080).start()

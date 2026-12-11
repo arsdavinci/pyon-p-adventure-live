@@ -16,7 +16,7 @@ assert.deepEqual(rows.map(row=>row[0]).sort(),[...ja].sort());
 for(const mode of ['id','english','japanese']){
 for(let k=0;k<ids.length;k++){let gift=mode==='english'?names[k]:mode==='japanese'?ja[k]:'',giftId=mode==='id'?ids[k]:0;await ev(`events.push({type:'gift',giftId:${giftId},gift:${JSON.stringify(gift)},seq:events.length+1,name:'case${k}',at:Date.now(),count:1})`)}
 await new Promise(r=>setTimeout(r,1450));
-for(let k=0;k<ids.length;k++){const out=await ev(`(()=>{state.liveActions=null;state.enemies=[];state.waitingLiveEnemies=[];state.coinItems=[];state.items=[];shows=0;tick();const e=[...state.enemies,...state.waitingLiveEnemies][0],it=state.items[0];return state.liveActions?.queue[0]?.k??(shows?'fire':state.coinItems.length?'coin':e?(${k}===4&&e.enemyKind===2?'ice':'enemy'):it?.shopId??it?.weaponPower??it?.type)})()`);assert.equal(out,expected[k],mode+' '+names[k])}
+for(let k=0;k<ids.length;k++){const out=await ev(`(()=>{state.liveActions=null;state.enemies=[];state.waitingLiveEnemies=[];state.coinItems=[];state.items=[];shows=0;tick();const e=[...state.enemies,...state.waitingLiveEnemies][0],it=state.items[0];return state.liveActions?.queue[0]?.k??(shows>=4?'fire':state.coinItems.length?'coin':e?(${k}===4&&e.enemyKind===2?'ice':'enemy'):it?.shopId??it?.weaponPower??it?.type)})()`);assert.equal(out,expected[k],mode+' '+names[k])}
 console.log(mode,expected.length,'passed')}
 for(let k=12;k<17;k++){
  await ev(`events.push({at:Date.now(),seq:events.length+1,type:'gift',giftId:${ids[k]},count:1,name:'test'})`);await new Promise(r=>setTimeout(r,1450));

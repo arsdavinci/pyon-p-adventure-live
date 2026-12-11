@@ -72,10 +72,10 @@ const INVENTORY_FOCUS_MODES = {
 // ボス：hp = 体力 / guard = 1秒あたりに「そのまま通る」ダメージ（これをこえた分は BOSS_GUARD_LEAK 倍にへる。
 //       強い武器でも一瞬では終わらず、弱い武器でも時間内にたおせるように） / hit = ボスの攻撃1回でへるHP
 const BOSS_TUNING = [
-  { hp: 130, guard: 6, hit: 1 },   // 1 月あめの王さま
-  { hp: 340, guard: 14, hit: 1 },  // 2 火星の司令官
-  { hp: 460, guard: 20, hit: 2 },  // 3 水晶の星
-  { hp: 560, guard: 24, hit: 2 },  // 4 星の海のクイーン
+  { hp: 195, guard: 7, hit: 1 },   // 1 月あめの王さま
+  { hp: 580, guard: 16, hit: 2 },  // 2 火星の司令官
+  { hp: 900, guard: 22, hit: 2 },  // 3 水晶の星
+  { hp: 1280, guard: 26, hit: 3 },  // 4 星の海のクイーン
   { hp: 700, guard: 28, hit: 2 },  // 5 リング工場のロボ
   { hp: 1500, guard: 46, hit: 3 }  // 6 魔王（ふつうの光線銃は バリアで 1/10 しか効かない → ロボットか戦闘機で たおす）
 ];
@@ -85,8 +85,8 @@ const FINAL_BOSS_GUN_RATE = 0.1;
 // ロボット・戦闘機に乗っているときに受けるダメージの倍率（よろいが かたい）
 const RIDE_ARMOR = 0.3;
 // ふつうの敵の体力（ワールドごと）。その星で手に入る武器なら 1〜2 発、弱い武器でも 3〜4 発でたおせる
-const ENEMY_HP_BY_WORLD = [3, 4, 6, 8, 10, 12];
-const FLYER_HP_BY_WORLD = [2, 3, 4, 5, 6, 8];
+const ENEMY_HP_BY_WORLD = [5, 8, 12, 18, 10, 12];
+const FLYER_HP_BY_WORLD = [3, 5, 8, 11, 6, 8];
 // ピンチのとき（HP 2 以下か、のこりライフ 1）は、たおした敵がライフの星を落としやすい
 const PITY_STAR_CHANCE = 0.05; // 大人でも手ごたえがあるように、少なめ（前は 0.14）
 // ライフの星のブロックから、ほんとうに星が出る確率（ほかはルナコイン）。1-1 はいつも出る
@@ -106,7 +106,7 @@ const VIEW_H = canvas.height / ZOOM;
 const GROUND_Y = 492;
 // 音は、ページをひらくたびに PC は ON、スマホ・タブレットは OFF から始める
 // （スマホは、下の音量の小窓の「♪ OFF」ボタンをタップすると鳴る。タップが音を出す許可になる）
-let soundEnabled = typeof Handheld === "undefined" || Handheld.detect() === "pc";
+let soundEnabled = (localStorage.getItem("pyonpLiveSound") ?? localStorage.getItem("pyonpSound")) !== "off";
 // iPhone のマナーモード（消音スイッチ）でも、ゲームの音は鳴らす（ON にしたときだけ鳴るので）
 try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (_) {}
 let audioMaster = null;
@@ -3510,7 +3510,7 @@ function maybePlayWorldIntro(worldIndex) {
 
 function toggleSound() {
   soundEnabled = !soundEnabled;
-  localStorage.setItem("pyonpSound", soundEnabled ? "on" : "off");
+  localStorage.setItem("pyonpLiveSound", soundEnabled ? "on" : "off");
   if (audioCtx) applyVolumes();
   if (!soundEnabled && typeof Voice !== "undefined") Voice.stop();
   // ON にしたタップの中で、曲のファイルも鳴らせるようにしておく（iPhone はタップの中でしか鳴らせない）
@@ -3618,11 +3618,11 @@ function startGame(fresh = false) {
       overlay.classList.add("hidden");
       if (resume) {
         Story.applyToGame();
-        currentCourse = unlockedCourse;
-        mapSelectedCourse = unlockedCourse;
+        currentCourse = clamp(Story.data.liveCourse ?? unlockedCourse,0,unlockedCourse);
+        mapSelectedCourse = currentCourse;
         state = newState();
-        enterWorldMap(unlockedCourse, true);
-        maybePlayWorldIntro(courses[unlockedCourse].worldIndex);
+        enterWorldMap(currentCourse, true);
+        maybePlayWorldIntro(courses[currentCourse].worldIndex);
       } else {
         // 全クリしたあとの「はじめから」は、武器とルナコインを持ったまま最初から（強くてニューゲーム）
         const plus = Story.data.cleared && Story.data.keep ? JSON.parse(JSON.stringify(Story.data.keep)) : null;
@@ -3652,7 +3652,7 @@ function startGame(fresh = false) {
 }
 
 function startDirectCourse(index) {
-  currentCourse = clamp(index, 0, courses.length - 1);
+  currentCourse = clamp(index, 0, lastPlayableCourse());
   unlockedCourse = Math.max(unlockedCourse, currentCourse);
   mapSelectedCourse = currentCourse;
   completedCourses = new Set(Array.from({ length: currentCourse }, (_, i) => i));
@@ -3665,6 +3665,16 @@ function startDirectCourse(index) {
   announceStage();
 }
 
+// Resume at the entrance with equipment and wallet; hazards and gift queues stay transient.
+function saveLiveProgress(){
+  if(!state||!["playing","paused","inventory"].includes(state.mode)||state.hp<=0||state.inventoryReturnMode==="worldMap"&&state.mode==="inventory")return;
+  const keep=campaignSnapshotFromState(),stamp=JSON.stringify([currentCourse,keep,unlockedCourse]);
+  if(state.liveSavedStamp===stamp)return;
+  state.liveSavedStamp=stamp;campaignKeep=keep;Story.data.liveCourse=currentCourse;Story.persist();
+}
+setInterval(saveLiveProgress,15000);
+addEventListener("pagehide",saveLiveProgress);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)saveLiveProgress()});
 function startCurrentCourse() {
   pendingCourseStart = false;
   if (state?.mode === "worldMap" || state?.mode === "ready") {
@@ -3792,6 +3802,8 @@ function startMapCourse(index = mapSelectedCourse) {
 }
 
 function beginCourse(index) {
+  index=clamp(index,0,lastPlayableCourse());
+  Story.data.liveCourse=index;Story.persist();
   ensureStageBackground(courses[index]?.theme?.imageIndex ?? 0);
   resetStageAreas(index);
   currentCourse = index;
@@ -4491,7 +4503,7 @@ function updateBossScript(e, dt) {
   const face = () => { e.facing = pcx < e.x + e.w / 2 ? -1 : 1; };
   const still = () => { e.vx = 0; if (sc.swim) e.vy = 0; };
   const busy = () => { e.attackAnim = Math.max(e.attackAnim ?? 0, 0.2); };
-  sc.t -= dt;
+  sc.t -= dt * (sc.phase === "idle" ? 1.3 + .15 * Math.min(3,e.bossKind??0) : 1);
   e.invuln = Math.max(0, (e.invuln ?? 0) - dt);
   if (!sc.swim) e.vy += GRAVITY * dt;
 
@@ -4516,7 +4528,7 @@ function updateBossScript(e, dt) {
       // 待っているあいだも、ときどきねらって撃ってくる
       sc.poke = (sc.poke ?? 1.4) - dt;
       if (sc.poke <= 0 && ready) {
-        sc.poke = quick ? 1.1 : 1.6;
+        sc.poke = (quick ? 1.1 : 1.6) / (1.12+.1*Math.min(3,e.bossKind??0));
         bossAimedOrbs(e, 1, 0, 230 + sc.stage * 30);
       }
     }
@@ -5816,7 +5828,11 @@ function updateEnemies(dt) {
   }
   if(window.liveGiant?.()){
     const p=state.player;
-    for(const e of state.enemies)if(e.alive && Math.abs(e.x-p.x)<p.w*1.4 && Math.abs(e.y-p.y)<p.h*1.6)damageEnemy(e,100,true);
+    for(const e of state.enemies)if(e.alive && Math.abs(e.x-p.x)<p.w*1.4 && Math.abs(e.y-p.y)<p.h*1.6){
+      if(e.boss){if(!state.bossIntroPlayed||(e.nextCheerHit??0)>(state.playClock??0))continue;
+        e.nextCheerHit=(state.playClock??0)+.8;damageEnemy(e,Math.max(3,Math.ceil(e.maxHp*.012)),true)}
+      else damageEnemy(e,100,true);
+    }
   }
   const p = state.player;
   for (const e of state.enemies) {
@@ -5938,7 +5954,7 @@ function damageEnemy(e, amount = 1, pure = false) {
   e.alert = 1;
   e.hurtAnim = e.boss ? 0.38 : 0.24;
   if (!scripted) {
-    e.stun = e.boss ? 0.22 : 2;
+    e.stun = e.boss ? 0.22 : Tutorial.active()?2:Math.max(.6,1.4-.23*(courses[currentCourse]?.worldIndex??0));
     e.vx = 0;
   }
   spawnBlockPoof(e.x + e.w / 2, e.y + e.h / 2);
@@ -11295,14 +11311,14 @@ function activateInventoryTopMenuButton() {
 }
 
 // ---------- セーブ・ロード（そうび画面の4つめのボタン。3つまで記録できる） ----------
-const SAVE_SLOT_KEY = "pyonpSaveSlotsV1";
+const SAVE_SLOT_KEY = "pyonpLiveSaveSlotsV1";
 const SAVE_SLOT_COUNT = 3;
 const saveText = (ja, en) => (language === "ja" ? ja : en);
 
 function readSaveSlots() {
   let list = [];
   try {
-    list = JSON.parse(localStorage.getItem(SAVE_SLOT_KEY) || "[]");
+    list = JSON.parse(localStorage.getItem(SAVE_SLOT_KEY) ?? localStorage.getItem("pyonpSaveSlotsV1") ?? "[]");
   } catch (_) {}
   if (!Array.isArray(list)) list = [];
   return Array.from({ length: SAVE_SLOT_COUNT }, (_, i) => (list[i] && typeof list[i] === "object" && list[i].data ? list[i] : null));

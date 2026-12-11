@@ -5,10 +5,10 @@ const LiveAssists=(()=>{
   const ramp=(t,a,b)=>{const n=Math.max(0,Math.min(1,(t-a)/(b-a)));return n*n*(3-2*n)};
   const center=e=>e.x+e.w/2, feet=e=>e.y+e.h;
   const view=()=>{const z=state.viewZoom??ZOOM;return {l:state.camera,r:state.camera+canvas.width/z,t:state.cameraY,b:state.cameraY+canvas.height/z}};
-  function targets(){const v=view();return state.enemies.filter(e=>e.alive&&!e.boss&&!e.tutorialHidden&&!e.liveHold&&e.x<v.r&&e.x+e.w>v.l&&e.y<v.b&&feet(e)>v.t)}
+  function targets(boss=false){const v=view();return state.enemies.filter(e=>e.alive&&(!e.boss||(boss&&state.bossIntroPlayed&&state.mode==="playing"))&&!e.tutorialHidden&&!e.liveHold&&e.x<v.r&&e.x+e.w>v.l&&e.y<v.b&&feet(e)>v.t)}
   const floats=(x,y,s)=>FX.floater(x,y,s,{color:"#fff3bc",stroke:"#543565",size:15,life:1.5});
-  function request(k,name,drop){const a=state.liveActions??={queue:[],active:null,gap:0};
-    if(a.queue.length<20)a.queue.push({k,name,drop,wait:0});}
+  function request(k,name,drop,unit){const a=state.liveActions??={queue:[],active:null,gap:0};
+    if(a.queue.length<20)a.queue.push({k,name,drop,unit,wait:0});}
   function update(dt){
     const a=state.liveActions;if(!a||Tutorial.active())return;
     const p=state.player,v=view();
@@ -16,25 +16,25 @@ const LiveAssists=(()=>{
     if(!a.active){
       if((a.gap-=dt)>0||!a.queue.length)return;
       const slot=a.queue.findIndex(j=>!["slow","storm"].includes(j.k)||!a.prankRest);if(slot<0)return;
-      const j=a.queue[slot],e=targets().sort((a,b)=>Math.abs(center(a)-center(p))-Math.abs(center(b)-center(p)))[0];
+      const j=a.queue[slot],e=targets(j.k==="zap").sort((a,b)=>Math.abs(center(a)-center(p))-Math.abs(center(b)-center(p)))[0];
       if(!e&&["zap","punch","fish"].includes(j.k)&&(j.wait+=dt)<3)return;
       a.queue.splice(slot,1);const x=e?center(e):clamp(center(p)+95,v.l+28,v.r-28), y=e?e.y:p.y;
       Object.assign(j,{t:0,x,y,e,startY:y,lastX:v.l-90,touched:new Set()});
       if(["slow","storm"].includes(j.k)){j.x=center(p);j.y=feet(p)}
       j.end=({zap:1.05,storm:1.65,punch:1.15,fish:3.15,freeze:4,slow:2.4,train:1.5})[j.k];
       if(e&&["punch","fish","freeze"].includes(j.k))e.liveHold=j;
-      a.active=j;
+      a.active=j;LiveCues.play("assist:"+j.k,j.unit);
     }
     const j=a.active,e=j.e;j.t+=dt;const u=Math.min(1,j.t/j.end);
     if(j.k==="train"){
       const x=v.l-125+(v.r-v.l+250)*u;j.y=feet(p)-18;
-      for(const n of targets())if(!j.touched.has(n)&&center(n)>=Math.min(j.lastX,x)-32&&center(n)<=Math.max(j.lastX,x)+32&&Math.abs(feet(n)-j.y)<95){j.touched.add(n);n.x=clamp(n.x+30,v.l,v.r-n.w);damageEnemy(n,2)}
+      for(const n of targets(true))if(!j.touched.has(n)&&center(n)>=Math.min(j.lastX,x)-32&&center(n)<=Math.max(j.lastX,x)+32&&Math.abs(feet(n)-j.y)<95){j.touched.add(n);if(!n.boss)n.x=clamp(n.x+30,v.l,v.r-n.w);damageEnemy(n,n.boss?Math.ceil(n.maxHp*.025):2)}
       j.x=j.lastX=x;
       if(!j.dropped&&u>=.75){j.dropped=true;const release=v.l-125+(v.r-v.l+250)*.75;j.drop({x:release-82,y:j.y-25})}
     }else if(j.k==="zap"||j.k==="storm"){
       if(j.k==="zap"&&e?.alive&&!j.struck){j.x=center(e);j.y=feet(e)}
       if(!j.struck&&j.t>=(j.k==="zap"?.65:1.2)){j.struck=true;
-        for(const n of targets())if(Math.abs(center(n)-j.x)<n.w/2+22&&Math.abs(feet(n)-j.y)<115)damageEnemy(n,1);
+        for(const n of targets(true))if(Math.abs(center(n)-j.x)<n.w/2+22&&Math.abs(feet(n)-j.y)<115)damageEnemy(n,n.boss?Math.ceil(n.maxHp*.012):1);
         if(j.k==="storm"&&Math.abs(center(p)-j.x)<p.w/2+18&&Math.abs(feet(p)-j.y)<90)damagePlayer(false);
       }
     }else if(e?.alive&&e.liveHold===j){

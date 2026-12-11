@@ -76,8 +76,9 @@
     }
     return {x:center,y:p.y+p.h};
   }
-  function spawn(effect,name,value,origin){
-    if(typeof effect==="string"&&effect.startsWith("assist:")){LiveAssists.request(effect.slice(7),name,origin=>spawn("shop:magnet",name,1,origin));return}
+  function spawn(effect,name,value,origin,unit){
+    if(typeof effect==="string"&&effect.startsWith("assist:")){LiveAssists.request(effect.slice(7),name,origin=>spawn("shop:magnet",name,1,origin),unit);return}
+    LiveCues.play(effect,unit);
     const p=state.player,z=state.viewZoom??ZOOM,w=canvas.width/z;
     if(effect==="fire"){
       for(let i=0;i<4;i++)FX.firework(canvas.width*(.25+i*.16),canvas.height*(.22+.11*(i%2)),FX.PASTEL);
@@ -128,7 +129,7 @@
     ViewerChat.enqueue({type:"gift",name:e.name,avatar:e.avatar,text:(gift?.label||e.gift||"ギフト")+" ×"+count+" を贈りました"});
     if(!playing())showReceipt(e,gift);
     const name=String(e.name||"視聴者").slice(0,18);
-    if(gift)pending.push({owner:playing()?state:null,effect:gift.effect,name,left:Math.max(1,Math.floor(Number(e.count)||1))});
+    if(gift)pending.push({unit:Number(e.unitCoins)||0,owner:playing()?state:null,effect:gift.effect,name,left:Math.max(1,Math.floor(Number(e.count)||1))});
 
   }
   setInterval(()=>{
@@ -138,7 +139,7 @@
     if(!pending.length)return;
     const job=pending[0];job.owner=state;
     const value=String(job.effect).startsWith("assist:")?job.left:job.effect==="coin"?Math.max(1,Math.ceil(job.left/20)):1;
-    spawn(job.effect,job.name,value);
+    spawn(job.effect,job.name,value,null,job.unit);
     job.left-=value;if(job.left<=0)pending.shift();
   },180);
   const delay=ms=>new Promise(r=>setTimeout(r,ms));
@@ -148,6 +149,7 @@
     finally{clearTimeout(timer)}
   }
   document.addEventListener("visibilitychange",()=>{epoch++});
+  window.liveFeedbackEndpoint=()=>endpoint?endpoint+"/feedback":"";
   async function poll(){
     let failures=0, lastGift="";
     while(true){
