@@ -8,7 +8,7 @@ from collections import deque
 from aiohttp import web
 from TikTokLive import TikTokLiveClient
 from TikTokLive.client.web.web_settings import WebDefaults
-from TikTokLive.events import ConnectEvent, CommentEvent, GiftEvent, DisconnectEvent
+from TikTokLive.events import ConnectEvent, CommentEvent, GiftEvent, DisconnectEvent, EnvelopeEvent
 
 WebDefaults.tiktok_sign_api_key = os.environ["EULER_API_KEY"]
 room = os.environ.get("LIVE_ROOM","moonians0422")
@@ -23,18 +23,18 @@ counts = {"comment": 0, "gift": 0}
 last_error = ""
 session = os.urandom(12).hex()
 
-def record(event, kind, **data):
+def record(event, kind, *, chest_id=None, sender=None, **data):
     global seq
     key = str(event.base_message.message_id)
     if key == "0":
         key = hashlib.sha256(bytes(event)).hexdigest()
-    key = (kind,key,data.get("total",0))
+    key = ("chest",chest_id) if chest_id else (kind,key,data.get("total",0))
     if key in seen:
         return
     seen[key] = True
     if len(seen) > 4096:
         del seen[next(iter(seen))]
-    if kind == "gift":
+    if kind == "gift" and not chest_id:
         group = int(getattr(event,"group_id",0))
         total = data.pop("total")
         if group and event.gift.streakable:
@@ -52,9 +52,9 @@ def record(event, kind, **data):
             data["count"] = total
     counts[kind] += 1
     seq += 1
-    user = event.user
+    name = sender if chest_id else (event.user.nickname or event.user.unique_id)
     history.append(dict(seq=seq, at=int(time.time()*1000), type=kind,
-                        name=str(user.nickname or user.unique_id)[:24], **data))
+                        name=str(name or "視聴者")[:24], **data))
 
 async def receive_loop():
     global status,last_error
@@ -82,6 +82,15 @@ async def receive_loop():
             if body:
                 urls = getattr(getattr(event.user, "avatar_thumb", None), "m_urls", ())
                 record(event, "comment", text=body, avatar=next((u for u in urls if u.startswith("https://")), ""))
+
+        @client.on(EnvelopeEvent)
+        async def chest(event):
+            # Envelope announcements use a separate message, without event.user.
+            info = event.envelope_info
+            if event.display == 2 or not info.envelope_id or info.envelope_id == "0":
+                return
+            record(event, "gift", chest_id=info.envelope_id, sender=info.send_user_name,
+                   gift="宝箱", count=1, unitCoins=0)
 
         @client.on(GiftEvent)
         async def gift(event):

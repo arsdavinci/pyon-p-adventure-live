@@ -13,7 +13,7 @@
   document.querySelector(".game-wrap").append(receipt);
   function showReceipt(e,gift,reason){
     const parts=[], icon=gift?.art;
-    if(icon){const img=new Image();img.src="assets/live-guide/"+icon+"-icon."+((icon==="rose"||icon==="gun")?"png":"webp");img.alt="";parts.push(img)}
+    if(icon){const img=new Image();img.src=icon==="chest"?"assets/gimmick-chest-closed.png":"assets/live-guide/"+icon+"-icon."+((icon==="rose"||icon==="gun")?"png":"webp");img.alt="";parts.push(img)}
     const line=document.createElement("span"),title=document.createElement("b"),sub=document.createElement("small");
     title.textContent=e.name+"さん　"+(gift?.label||e.gift||"ギフト")+" ×"+e.count;
     sub.textContent=reason+(receiptBurst>1?"　ほか"+(receiptBurst-1)+"件":"");
@@ -42,6 +42,7 @@
     ["assist:train", "train", [5978], "列車", "Train", "電車"],
     ["shop:double", "happy-holidays", [6099], "メリークリスマス", "Happy Holidays"],
     ["shop:boots", "stadium", [105817], "熱狂スタジアム", "Stadium"],
+    ["chest","chest",[],"宝箱","Treasure Box","Treasure Chest","TreasureBox","TreasureChest"],
     ["coin","rose",[5655],"バラ","Rose"],
     ["enemy","fish",[15564],"びっくりした魚","Suprised Fish","Surprised Fish","Surprised Fish!"],
     ["manju","berry",[11960],"いちごチョコ","Choco Strawberries","Chocolate Strawberry","Chocolate Strawberries"],
@@ -97,7 +98,8 @@
   }
   function notify(text){
     clearTimeout(noteTimer);note.textContent=text;
-    noteTimer=setTimeout(()=>note.textContent="",2600);
+    status.style.visibility="hidden";
+    noteTimer=setTimeout(()=>{note.textContent="";status.style.visibility=""},2600);
   }
   function reset(){
     gauge=0;giantUntil=cheerAfter=0;
@@ -129,7 +131,7 @@
   }
   function spawn(effect,name,value,origin,unit){
     if(typeof effect==="string"&&effect.startsWith("assist:")){LiveAssists.request(effect.slice(7),name,origin=>spawn("shop:magnet",name,1,origin),unit);return}
-    try{LiveCues.play(effect,unit)}catch{ /* iOS can suspend audio independently. */ }
+    try{if(!origin?.chest)LiveCues.play(effect,unit)}catch{ /* iOS can suspend audio independently. */ }
     const p=state.player,z=state.viewZoom??ZOOM,w=canvas.width/z;
     if(effect==="fire"){
       for(let i=0;i<4;i++)FX.firework(canvas.width*(.25+i*.16),canvas.height*(.22+.11*(i%2)),FX.PASTEL);
@@ -151,6 +153,14 @@
       (Tutorial.active()?waiting:state.enemies).push(e);return;
     }
     const target=landing(),fromX=origin?.x??(state.camera+w+16),fromY=origin?.y??(state.cameraY+canvas.height*.33/z);
+    if(origin?.chest){
+      const toward=state.player.x+state.player.w/2<target.x?-1:1;
+      const x=target.x+60*toward;
+      if(!isUnderwaterStage()){
+        const y=surfaceBelow(courses[currentCourse],x,state.player.y-25);
+        if(y!==null&&Math.abs(y-target.y)<56){target.x=x;target.y=y}
+      }
+    }
     if(typeof effect==="string" && effect.startsWith("shop:")){
       state.items.push({type:"liveShop",shopId:effect.slice(5),giftSender:name,x:fromX,y:fromY,w:28,h:28,vx:0,vy:0,life:9999,
         delivery:{fromX,fromY,x:target.x-14,y:target.y-28,t:0}});
@@ -167,6 +177,87 @@
       const item=state.items.at(-1);item.type=effect;item.giftSender=name;item.delivery={fromX,fromY,x:target.x-14,y:target.y-28,t:0};
     }
   }
+  // Leave a closed chest in the delivery queue until it really opens.
+  // This makes door changes, movie interruptions and reloads safe.
+  const chestLoot=[["manju",60],["cushion",22],["magnet",11],["double",5],["boots",2]];
+  const chestCoins=30;
+  function chooseLoot(){
+    const options=chestLoot.filter(([id])=>id==="manju"||(!Shop.owns(id)&&!state.items.some(i=>i.shopId===id)));
+    let roll=Math.random()*options.reduce((n,[,w])=>n+w,0);
+    for(const [id,weight] of options)if((roll-=weight)<0)return id==="manju"?id:"shop:"+id;
+    return "manju";
+  }
+  function beginChest(job){
+    const {x,y}=landing();
+    state.liveChest={job,x,y,t:0,opened:false,name:job.name};
+    lastEffect="chest";
+  }
+  function updateChest(dt){
+    const b=state.liveChest;
+    if(!b||!ready())return;
+    b.t+=dt;
+    if(!b.opened){
+      const z=state.viewZoom??ZOOM;
+      if(b.x<state.camera+36||b.x>state.camera+canvas.width/z-36||
+         b.y<state.cameraY+70||b.y>state.cameraY+canvas.height/z)Object.assign(b,landing());
+      if(b.t<1.08)return;
+      const i=pending.indexOf(b.job);
+      if(i<0){state.liveChest=null;return}
+      b.opened=true;
+      const item=chooseLoot();
+      spawn(item,b.name,1,{x:b.x-14,y:b.y-66,chest:true},0);
+      Object.assign(state.items.at(-1),{chestDelay:.68,fromChest:true});
+      state.kakiTotal+=chestCoins;state.coinTotal+=chestCoins;state.score+=10*chestCoins;
+      pending.splice(i,1);
+      if(--b.job.left>0)pending.push(b.job);
+      checkpoint();saveLiveProgress();renderStatus();
+      Chat.chestThanks();
+      FX.radial(b.x,b.y-52,22,{type:"confetti",speed:[115,260],life:[.65,1.1],r:[3,6],colors:FX.PASTEL,g:420,spin:8,vy:-170});
+      try{playSfx("unlock",b.x);LiveCues.play("chest",0)}catch{}
+    }
+    if(b.t>3.15)state.liveChest=null;
+  }
+  function drawChest(){
+    const b=state.liveChest;if(!b)return;
+    const t=b.t,age=t-1.08,e=clamp(t/.72,0,1);
+    const bounce=t<.72?0:16*Math.abs(Math.sin((t-.72)*13))*Math.max(0,1-(t-.72)*3);
+    const x=b.x+68*(1-e),y=b.y-(b.y-state.cameraY+90)*(1-e*e)-bounce;
+    const a=Gimmick.sprite(b.opened?"chestOpen":"chestClosed");
+    ctx.save();
+    ctx.globalAlpha*=clamp((3.15-t)/.45,0,1);
+    ctx.translate(x,y);
+    if(b.opened){
+      const glow=ctx.createRadialGradient(0,-44,8,0,-44,100);
+      glow.addColorStop(0,"#fffbddec");glow.addColorStop(.45,"#ffe27983");glow.addColorStop(1,"#ffbce300");
+      ctx.fillStyle=glow;ctx.fillRect(-100,-144,200,200);
+    }
+    ctx.save();
+    ctx.rotate((1-e)*-.48+(!b.opened&&t>.72?.075*Math.sin(46*t):0));
+    const h=b.opened?98+10*Math.exp(-9*age):83,w=a?h*a.naturalWidth/a.naturalHeight:h;
+    if(a)ctx.drawImage(a,-w/2,-h+5,w,h);
+    else{ctx.font="52px system-ui";ctx.textAlign="center";ctx.fillText("🎁",0,-6)}
+    ctx.restore();
+    if(b.opened){
+      const p=state.player;
+      for(let n=0;n<chestCoins;n++){
+        const u=(age-n*.026)/.94;
+        if(u<=0||u>=1)continue;
+        const fan=((n*13)%31-15)*9;
+        const arc=Math.sin(Math.PI*u);
+        const cx=fan*arc+(p.x+p.w/2-x)*u*u;
+        const cy=-50-(93+(n%6)*16)*arc+(p.y+p.h*.5-y+50)*u*u;
+        ctx.save();ctx.translate(cx,cy);ctx.scale(.35+.65*Math.abs(Math.cos(u*11+n)),1);
+        drawLunaCoin(0,0,10+n%3);ctx.restore();
+      }
+    }
+    ctx.font="900 17px system-ui";ctx.textAlign="center";ctx.lineJoin="round";ctx.lineWidth=5;
+    const label=b.opened?"＋"+chestCoins+" ルナコイン":b.name;
+    ctx.strokeStyle="#552868";ctx.fillStyle=b.opened?"#ffed8c":"#fff";
+    const labelY=b.opened?-40:-h-6;
+    ctx.strokeText(label,0,labelY,164);ctx.fillText(label,0,labelY,164);
+    ctx.restore();
+  }
+  window.LiveChest={draw:drawChest,update:updateChest};
   // During a door wipe migrate only airborne deliveries. Already collected
   // or grounded objects stay behind, and a new attempt gets a clean room.
   window.liveDoorArrivals=old=>{
@@ -194,7 +285,7 @@
         if(shared.name!==e.name)shared.name="みんな";
         shared.left+=e.count;delete shared.batch;return true;
       }
-      // One extra slot per previously absent effect/owner pair (23 x 2).
+      // One extra slot per previously absent effect/owner pair (24 x 2).
     }
     pending.push({unit:e.unitCoins,owner,effect,name:e.name,left:e.count});return true;
   }
@@ -256,6 +347,7 @@
     const canDeliver=j=>{
       if(hazard(j.effect)&&(clock<safeUntil||clock<(state.liveHazardAfter||0)))return false;
       if(j.effect==="enemy"||j.effect==="ice")return state.enemies.filter(e=>e.liveMock&&e.alive).length<10;
+      if(j.effect==="chest")return roomForItems&&!state.liveChest;
       if(assist(j.effect))return LiveAssists.hasRoom(j.effect.slice(7));
       if(j.effect==="coin"||j.effect==="fire"||hazard(j.effect))return true;
       return roomForItems;
@@ -265,6 +357,7 @@
     if(slot<0)slot=pending.findIndex(canDeliver);
     if(slot<0)return;
     const job=pending[slot],k=job.effect;
+    if(k==="chest"){beginChest(job);return}
     const repeatable=k==="coin"||k==="hp"||k==="manju"||k==="shop:bomb"||typeof k==="number"||k==="enemy"||k==="ice";
     let value=k==="coin"?Math.min(job.left,job.batch??=Math.ceil(job.left/20)):repeatable?1:job.left;
     if(k==="coin"){

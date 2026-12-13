@@ -526,6 +526,21 @@ const QUIET_MODES = ["cutscene", "movie", "title", "credits", "bossIntro", "boss
     return voiced ? quietT < 0.6 : hold < 1.2 + [...L(cur[1], cur[2])].length * 0.045;
   }
 
+  function chestThanks() {
+    // Keep both replies together behind any tutorial or boss instructions.
+    if (queue.some(l => l.chest) || (cur?.chest && busy())) return;
+    const pair = markKeep([
+      ["yana", "宝箱ありがとうございます！これで視聴者が増えますよー", "Thank you for the treasure chest! More viewers will be joining us!"],
+      ["pyon", "より緊張するわぁ", "Now I'm even more nervous!"]
+    ]);
+    for (const line of pair) line.chest = true;
+    if (!keepTalking()) {
+      queue = [];
+      if (!busy()) cur = null;
+    }
+    queue.push(...pair);
+  }
+
   // ほかのファイルから呼ぶ say（その場の説明・チュートリアル）は、だいじなセリフとしてあつかう
   function sayKeep(lines, urgent = false) {
     if (!lines || !lines.length) return;
@@ -963,7 +978,7 @@ ${L("タップで つける／はずす", "Tap to put on / take off")}`, b => {
     if (QUIET_MODES.includes(state.mode)) return;
     if (!cur && queue.length) {
       cur = queue.shift();
-      if (typeof Voice !== "undefined") Voice.play(String(cur[0]).startsWith("boss") ? "boss" : "chat", cur[1]);
+      if (typeof Voice !== "undefined") Voice.play(String(cur[0]).startsWith("boss") ? "boss" : "chat", cur[1], cur.chest ? cur[0] : null);
       shown = 0;
       hold = 0;
       quietT = 0;
@@ -1082,5 +1097,5 @@ ${L("タップで つける／はずす", "Tap to put on / take off")}`, b => {
     return voiced ? quietT < 0.6 : hold < 1.2 + total * 0.045;
   }
 
-  window.Chat = { teachFusionRoom, viewerSlotFree: () => !ext && !busy() && !Voice.busy(), event, say: sayKeep, update, layout, drawToast, refresh, busy, next, show, release, paintAvatar, usingPanel };
+  window.Chat = { chestThanks, teachFusionRoom, viewerSlotFree: () => !ext && !busy() && !Voice.busy(), event, say: sayKeep, update, layout, drawToast, refresh, busy, next, show, release, paintAvatar, usingPanel };
 })();

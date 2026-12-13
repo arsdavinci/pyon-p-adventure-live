@@ -1,6 +1,7 @@
 // Frequencies, envelope, tone colour and fallback presentation tier per gift.
 const LiveCues=(()=>{
  const scores={
+ chest:["sine",.082,[523,659,784,1046,1318,1568,2093],1],
  coin:["sine",.065,[1046,1568],0], enemy:["triangle",.09,[520,330,242],0], manju:["sine",.085,[440,554,659],0], hp:["sine",.12,[523,0,784,988],0],
  ice:["triangle",.07,[1397,1046,1760],0],fire:["sawtooth",.095,[220,440,880,1760],2],
  "shop:bomb":["triangle",.065,[130,147,98],0],"shop:cushion":["sine",.12,[294,440,330],1],"shop:magnet":["sine",.07,[740,988,1480],0],

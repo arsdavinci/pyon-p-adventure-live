@@ -4127,6 +4127,7 @@ function update(dt) {
   }
   LiveTeam.update(dt);
   LiveAssists.update(dt);
+  window.LiveChest?.update(dt);
   updateMovingPlatforms(dt);
   updatePlayer(dt);
   rescueAboveCeiling();
@@ -8535,6 +8536,7 @@ function updateItems(dt) {
   const underwater = isUnderwaterStage();
   for (const item of state.items) {
     if (item.delivery) {
+      if(item.chestDelay>0){item.chestDelay-=dt;continue}
       const d=item.delivery;
       d.t=Math.min(1,d.t+dt/1.25);
       item.x=d.fromX+(d.x-d.fromX)*d.t;
@@ -9289,7 +9291,7 @@ function drawGameWorld() {
   drawFlag();
   drawBeams();
   drawEnemies();
-  if(!title){LiveAssists.draw();LiveTeam.draw()}
+  if(!title){window.LiveChest?.draw();LiveAssists.draw();LiveTeam.draw()}
   if (!title) {
     ctx.save();
     if(window.liveGiant?.()) {
@@ -13991,7 +13993,8 @@ function drawMoonGroundImage(r) {
 
 function drawItems() {
   for (const item of state.items) {
-    if(item.giftSender && item.type!=="power")drawGiftSender(item);
+    if(item.chestDelay>0)continue;
+    if(item.giftSender && item.type!=="power" && (!item.fromChest||item.grounded))drawGiftSender(item);
     if(item.type==="liveShop"){
       ctx.save();ctx.translate(item.x+item.w/2,item.y+item.h/2);
       ctx.rotate((item.delivery?.t??1)*Math.PI*4);

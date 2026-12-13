@@ -16,17 +16,17 @@ assert.equal(JSON.parse(save).liveCourse,9);assert.equal(JSON.parse(save).keep.k
 await call('Page.addScriptToEvaluateOnNewDocument',{source:"localStorage.setItem('pyonpLiveSaveV1',"+JSON.stringify(save)+")"});
 await call('Page.reload');for(let n=0;n<30;n++){await new Promise(r=>setTimeout(r,250));if(await ev("typeof Story!=='undefined'&&Story.data.liveCourse===9"))break}
 console.log(await ev("for(let i=0;i<75;i++)FX.frame(.032);startGame(false);for(let i=0;i<75;i++)FX.frame(.032);[state.mode,mapSelectedCourse,state.kakiTotal,unlockedCourse,Story.data.liveCourse]"));assert(await ev("['worldMap','cutscene'].includes(state.mode)&&mapSelectedCourse===9&&state.kakiTotal===47"));
-const effects=['coin','enemy','manju','hp','ice',2,3,12,'fire',8,17,26,'shop:bomb','shop:cushion','assist:train','shop:double','shop:boots','assist:zap','assist:punch','assist:fish','assist:freeze','assist:storm','assist:slow'];
+const effects=['chest','coin','enemy','manju','hp','ice',2,3,12,'fire',8,17,26,'shop:bomb','shop:cushion','assist:train','shop:double','shop:boots','assist:zap','assist:punch','assist:fish','assist:freeze','assist:storm','assist:slow'];
 const signatures=await ev(`(async()=>{startDirectCourse(0);soundEnabled=true;const original=audioOut,old=audioCtx,fx=FX.firework;let bursts=0;
  FX.firework=()=>bursts++;const signatures=[];
  try{for(const key of ${JSON.stringify(effects)}){await new Promise(r=>setTimeout(r,145));const ac=new OfflineAudioContext(1,48000,32000);audioCtx={state:"running",currentTime:0,createGain:()=>ac.createGain(),createOscillator:()=>ac.createOscillator()};audioOut=()=>ac.destination;LiveCues.play(key);const pcm=(await ac.startRendering()).getChannelData(0);if(!pcm.some(n=>Math.abs(n)>.003))throw Error("silent "+key);signatures.push(pcm.reduce((n,v,i)=>n+Math.round(v*10000)*(i%31),0))}
  if(!bursts)throw Error("no celebration");return signatures}finally{audioOut=original;audioCtx=old;FX.firework=fx}})()`);
-assert.equal(new Set(signatures).size,23);
+assert.equal(new Set(signatures).size,24);
 await ev("startDirectCourse(21);nextCourse();if(!TrialEnd.isOpen())throw Error('missing form');document.querySelector('[name=good]').value='fixture';document.querySelector('[name=good]').dispatchEvent(new Event('input',{bubbles:true}));window.liveFeedbackEndpoint=()=>'';");
 await new Promise(r=>setTimeout(r,2600));await ev("document.querySelector('.trial-form').requestSubmit()");
 assert(await ev("document.querySelector('.trial-result').textContent.includes('未送信')&&JSON.parse(localStorage.getItem('pyonpLiveFeedbackDraftV1')).good==='fixture'"));
 await ev("window.liveFeedbackEndpoint=()=>'/feedback-fixture';window.fetch=(url)=>{if(url!=='/feedback-fixture')throw Error();return Promise.resolve(new Response(null,{status:204}))};document.querySelector('.trial-form').requestSubmit()");assert(await ev("document.querySelector('.trial-result').classList.contains('ok')&&!localStorage.getItem('pyonpLiveFeedbackDraftV1')"));
-console.log('4 bosses, final gate, fresh page continue, 23 distinct rendered audio cues, celebration, feedback offline and accepted fixture passed');ws.close()
+console.log('4 bosses, final gate, fresh page continue, 24 distinct rendered audio cues, celebration, feedback offline and accepted fixture passed');ws.close()
 }finally{await fetch(base+'/json/close/'+tab.id)}
 
 
