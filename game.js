@@ -3013,6 +3013,7 @@ function enterArea(to, spawnX) {
       state.playClock=previousRoom.playClock??0;
       state.liveHazardAfter=previousRoom.liveHazardAfter;
       state.liveRound=previousRoom.liveRound??(previousRoom.liveRound={});
+      window.LiveParty?.transfer(previousRoom);
       if(previousRoom.liveActions){
         const {queue,prankRest}=previousRoom.liveActions;
         state.liveActions={queue,active:null,gap:.3,prankRest};
@@ -4068,6 +4069,7 @@ function update(dt) {
     updateHud();
     return;
   }
+  if(state.mode==="rescue"){updateGamepad();if(state.mode==="rescue")LiveParty.rescueStep(dt);updateHud();return}
   if (state.mode === "dying") {
     updateDeathFall(dt);
     updateParticles(dt);
@@ -4128,6 +4130,8 @@ function update(dt) {
   LiveTeam.update(dt);
   LiveAssists.update(dt);
   window.LiveChest?.update(dt);
+  if(state.mode==="playing")window.LiveParty?.update(dt);
+  if(state.mode==="rescue")return;
   updateMovingPlatforms(dt);
   updatePlayer(dt);
   rescueAboveCeiling();
@@ -4141,16 +4145,21 @@ function update(dt) {
   updateStageTraits(dt);
   updateGun(dt);
   updateItems(dt);
-  updateEnemies(dt);
+  if(state.mode==="rescue")return;
+  updateEnemies(window.LiveParty?.eventIs(0)?dt*1.35:dt);
+  if(state.mode==="rescue")return;
   updateBossHazards(dt);
   updateBeams(dt);
+  if(state.mode==="rescue")return;
   updateParticles(dt);
   collectCoins();
   collectStarItems();
   collectOxygenItems();
   updateDoors();
   updateSpikes();
+  if(state.mode==="rescue")return;
   updateLowBars();
+  if(state.mode==="rescue")return;
   updateCrawlHint();
   checkGoal();
   updateHud();
@@ -4973,7 +4982,7 @@ function updatePlayer(dt) {
   p.runWas = wantsRun;
   const wantsShoot = (!tut || tut.shoot) && (shootButtonHeld() || Tutorial.demoShooting());
   const trait = currentStageTrait();
-  const slippery = trait === "iceSlide" && !Shop.has("spikeShoes");
+  const slippery = window.LiveParty?.active("skate") || trait === "iceSlide" && !Shop.has("spikeShoes");
   // しゃがむ（地面で↓）。しゃがんだまま←→で、ほふく前進。敵の弾は頭の上を通りすぎる
   const wantsDown = (!tut || tut.move) && (keys.has("ArrowDown") || keys.has("KeyS") || gamepadState.down);
   const canCrouch = !(hasEquippedWeapon() && isRideable(state.weaponPower));
@@ -5075,7 +5084,8 @@ function updatePlayer(dt) {
 
   p.vx = clamp(p.vx, -maxSpeed, maxSpeed);
   const gravity = trait === "moonFloat" ? GRAVITY * 0.78 : trait === "demonPulse" ? GRAVITY * (1 + Math.sin(state.stagePulse) * 0.2) : GRAVITY;
-  p.vy += gravity * dt;
+  p.vy += gravity * dt * (window.LiveParty?.eventIs(3) ? .62 : 1);
+  window.LiveParty?.motion(p,dt);
   // ロボット：落ちるときは足から逆噴射して、ゆっくり着地する
   p.retro = false;
   if (hasEquippedWeapon() && isMechPower(state.weaponPower) && !p.grounded && p.vy > 0) {
@@ -5163,7 +5173,7 @@ function updateSwimmingPlayer(dt) {
   const dx = dxInput;
   const dy = (movingDown ? 1 : 0) - (movingUp ? 1 : 0);
   const len = Math.hypot(dx, dy) || 1;
-  const speed = (wantsRun ? 330 : 230) * (Shop.has("fins") ? 1.3 : 1);
+  const speed = (wantsRun ? 330 : 230) * (Shop.has("fins") ? 1.3 : 1)*(dy<0&&window.LiveParty?.eventIs(3)?1.4:1);
 
   if (dx || dy) {
     p.vx += (dx / len * speed - p.vx) * Math.min(1, dt * 8);
@@ -5198,7 +5208,8 @@ function updateSwimmingPlayer(dt) {
 
   p.invincible = Math.max(0, p.invincible - dt);
   const swimFeet=p.y+p.h;
-  p.x = clamp(p.x + p.vx * dt+LiveAssists.carry(p), 0, WORLD_WIDTH - p.w);
+  window.LiveParty?.motion(p,dt);
+  p.x = clamp(p.x + p.vx * dt*(LiveAssists.slowed() ? .62 : 1)+LiveAssists.carry(p), 0, WORLD_WIDTH - p.w);
   p.y = clamp(p.y + p.vy * dt, 58, worldBottom() - p.h - 42);
   resolveSeaGates(p);
   p.grounded = false;
@@ -5220,7 +5231,7 @@ function updateFlyingPlayer(dt) {
   const dy = (down ? 1 : 0) - (up ? 1 : 0);
   const len = Math.hypot(dx, dy) || 1;
   const fast = isRunHeld(dx) || isDoubleTapRunActive(dx);
-  const speed = fast ? 520 : 380;
+  const speed = (fast ? 520 : 380)*(dy<0&&window.LiveParty?.eventIs(3)?1.4:1);
   p.vx += ((dx / len) * speed - p.vx) * Math.min(1, dt * 7);
   p.vy += ((dy / len) * speed - p.vy) * Math.min(1, dt * 7);
   if (dx) p.facing = dx;
@@ -5235,6 +5246,7 @@ function updateFlyingPlayer(dt) {
     state.gun.cooldown = weaponStage().cooldown;
   }
   p.invincible = Math.max(0, p.invincible - dt);
+  window.LiveParty?.motion(p,dt);
   moveAndCollide(p, dt);
   const top = (state.cameraY ?? 0) + 20;
   const floor = worldBottom() - p.h - 10;
@@ -5911,6 +5923,7 @@ function updateEnemies(dt) {
     if (!e.alive) continue;
     // チュートリアルが終わるまで、練習の相手いがいの敵は出てこない（その場でかくれて待つ）
     if(e.liveHold)continue;
+    if(window.LiveParty?.enemyStep(e,dt))continue;
     e.tutorialHidden = !e.liveMock && Tutorial.hidesEnemy(e);
     if (e.tutorialHidden) {
       e.vx = 0;
@@ -6033,6 +6046,7 @@ function damageEnemy(e, amount = 1, pure = false) {
   }
   e.alive = false;
   e.defeated = 0.42;
+  window.LiveParty?.defeat(e);
   playSfx("enemyDefeat", e.x + e.w / 2);
   const hadStolen = !!e.stolenWeapon;
   const dropPower = enemyDropPower(e);
@@ -8559,6 +8573,11 @@ function updateItems(dt) {
         }else if(item.type==="power"){if(addWeaponStock(item.weaponPower))item.life=0}
         else if(item.type==="manju"){stashBudouManju(item);item.life=0}
         else if(item.type==="hp"){
+          if(window.LiveParty){
+            const helper=LiveParty.byName(item.giftSender,item.giftUid);
+            LiveParty.credit(helper,1,MAX_HP-state.hp);
+            if(state.hp<=1)LiveParty.credit(helper,0);
+          }
           state.lives++;
           state.hp=MAX_HP;
           item.life=0;
@@ -8915,7 +8934,8 @@ function shopGuards(kind) {
 function damagePlayer(fell = false, sourceEnemy = null, canStealWeapon = false) {
   const p = state.player;
   if (state.mode === "dying" || state.mode === "respawning") return;
-  if (!fell && p.invincible > 0) return;
+  if(state.mode==="rescue")return;
+  if (!fell && (p.invincible > 0||window.LiveParty?.shield())) return;
   // 敵は、どのステージでも光線銃をうばう（ストラップがあれば うばわれない）
   if (!fell && canStealWeapon && sourceEnemy && sourceEnemy.alive && hasEquippedWeapon() && !Shop.has("strap") && !isRideable(state.weaponPower)) {
     const playerPower = state.weaponPower;
@@ -8984,6 +9004,7 @@ function damagePlayer(fell = false, sourceEnemy = null, canStealWeapon = false) 
     return;
   }
   if (fell && Shop.has("charm") && !state.charmUsed) state.charmSaveLife = true;
+  if(!fell&&window.LiveParty?.rescue())return;
   startDeathFall(fell);
   return;
   state.lives -= 1;
@@ -9225,7 +9246,7 @@ function draw() {
       if (inGameplay() || mode === "paused") drawGearHud();
       drawHpMeter();
       drawOxygenMeter();
-      drawBossHpMeter();LiveTeam.hud();
+      drawBossHpMeter();LiveTeam.hud();window.LiveParty?.hud();
     }
     if (mode === "bossIntro" || mode === "bossOutro") drawBossIntroOverlay();
     if (mode === "stageClear") Story.drawStageClear();
@@ -9298,7 +9319,8 @@ function drawGameWorld() {
       const p=state.player, cx=p.x+p.w/2, foot=p.y+p.h;
       ctx.translate(cx,foot);ctx.scale(1.8,1.8);ctx.translate(-cx,-foot);
     }
-    drawPlayer();ctx.restore();
+    if(state.mode==="rescue"){const p=state.player;ctx.translate(p.x+p.w/2,p.y+p.h);ctx.rotate(.18);ctx.translate(-p.x-p.w/2,-p.y-p.h)}
+    drawPlayer();ctx.restore();window.LiveParty?.world();
     window.drawLiveFlower?.(ctx,zoom);
   }
   FX.drawWorld();
@@ -14616,7 +14638,7 @@ function drawEnemies() {
       ctx.translate(Math.sin(performance.now() / 28) * 2.5, 0);
     }
     if (e.boss) drawBossAlien(e);
-    else drawPastelAlien(e);
+    else if(!window.LiveParty?.enemyArt(e))drawPastelAlien(e);
     if(e.alive)drawGiftSender(e);
     if (e.boss && e.alive && e.script) drawBossSigns(e);
     if (waking) ctx.restore();
@@ -15177,13 +15199,13 @@ function drawPlayer() {
 
 function drawPlayerBody(p) {
   if (hasEquippedWeapon() && isRideable(state.weaponPower)) {
-    if (p.invincible > 0 && state.mode !== "respawning" && Math.floor(performance.now() / 90) % 2) return;
+    if (p.invincible > 0 && state.mode!=="rescue" && state.mode !== "respawning" && Math.floor(performance.now() / 90) % 2) return;
     if (state.weaponPower === FIGHTER_POWER) drawFighter(p);
     else drawMech(p);
     return;
   }
   if (hasEquippedWeapon() && state.weaponPower >= 16) drawBackCannon(p);
-  if (p.invincible > 0 && state.mode !== "respawning" && Math.floor(performance.now() / 90) % 2) return;
+  if (p.invincible > 0 && state.mode!=="rescue" && state.mode !== "respawning" && Math.floor(performance.now() / 90) % 2) return;
   const pose = Gimmick.drawPlayerPose(p);
   if (pose) {
     // ポーズの絵には銃が描かれていないので、にぎった手に、ねらう向きで銃を持たせる
@@ -15846,6 +15868,9 @@ function updateGamepad() {
   const act = inGameplay() ? Settings.padActions(phys) : { jump: phys.A, dash: phys.B, attack: phys.X || phys.Y, bomb: false };
   gamepadState.bomb = !!act.bomb;
   const jumpPressed = act.jump;
+  if(window.LiveParty?.albumOpen())return;
+  if(jumpPressed&&!gamepadState.jumpLatch)window.LiveParty?.press("Space");
+  if(state.mode==="rescue"&&act.attack&&!gamepadState.shootLatch)LiveParty.press("KeyX");
   const runPressed = act.dash || Boolean(pad.buttons[5]?.pressed);
   const shootPressed = act.attack;
   const selectPressed = Boolean(pad.buttons[8]?.pressed);
@@ -16044,6 +16069,7 @@ window.addEventListener("keydown", event => {
 
 // キーボードと画面のボタン（タッチ）で共通の入力処理
 function handleKeyDown(code, event = { repeat: false }) {
+  if(window.LiveParty?.albumOpen()||(!event.repeat&&window.LiveParty?.press(code))||state.mode==="rescue")return;
   if (TrialEnd.isOpen()) return;
   if (state?.mode === "title" && state.settingsMenu) {
     if (!event.repeat || ["ArrowLeft", "ArrowRight", "KeyA", "KeyD"].includes(code)) handleSettingsKey(code);

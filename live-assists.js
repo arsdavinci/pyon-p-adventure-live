@@ -8,8 +8,8 @@ const LiveAssists=(()=>{
   function targets(boss=false){const v=view();return state.enemies.filter(e=>e.alive&&(!e.boss||(boss&&state.bossIntroPlayed&&state.mode==="playing"))&&!e.tutorialHidden&&!e.liveHold&&e.x<v.r&&e.x+e.w>v.l&&e.y<v.b&&feet(e)>v.t)}
   const floats=(x,y,s)=>FX.floater(x,y,s,{color:"#fff3bc",stroke:"#543565",size:15,life:1.5});
   const hasRoom=k=>(state.liveActions?.queue??[]).filter(j=>j.k===k).length<4;
-  function request(k,name,drop,unit){const a=state.liveActions??={queue:[],active:null,gap:0};
-    a.queue.push({k,name,drop,unit});a.scanDelay=0;
+  function request(k,name,drop,unit,sender){const a=state.liveActions??={queue:[],active:null,gap:0};
+    a.queue.push({k,name,drop,unit,uid:sender?.uid,avatar:sender?.avatar});a.scanDelay=0;
     if(LiveTeam.eligible(k)===false)LiveTeam.hint("連携を受付　次の対応する技で発動します","Team gift ready for the next matching move");}
   function update(dt){
     const a=state.liveActions;if(!a||Tutorial.active())return;
@@ -33,6 +33,7 @@ const LiveAssists=(()=>{
       if(["slow","storm"].includes(j.k)){j.x=center(p);j.y=feet(p)}
       j.end=({zap:1.05,storm:1.65,punch:1.15,fish:3.15,freeze:4,slow:2.4,train:1.5})[j.k];
       if(e&&["punch","fish","freeze"].includes(j.k))e.liveHold=j;
+      if(j.k==="slow"){LiveParty.start("slow",LiveParty.byName(j.name,j.uid)??j);j.end=3.8}
       LiveTeam.start(j);
       if(!j.team&&j.k==="fish")LiveTeam.hint("釣り上げた敵の星を撃って！","Shoot the star on the lifted enemy!");
       if(!j.team&&j.k==="train")LiveTeam.hint("ジャンプで列車の屋根に乗れます","Jump onto the train roof!");
@@ -107,5 +108,5 @@ const LiveAssists=(()=>{
     ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.strokeStyle="#463353";ctx.lineWidth=3;ctx.fillStyle="white";
     const label=j.name, tx=clamp(ix,v.l+50,v.r-50),ty=clamp(iy-h/2-3,v.t+13,v.b-7);ctx.strokeText(label,tx,ty);ctx.fillText(label,tx,ty);ctx.restore();
   }
-  return {hasRoom,request,update,draw,carry,support,combo,slowed:()=>state.liveActions?.active?.k==="slow"};
+  return {hasRoom,request,update,draw,carry,support,combo,slowed:()=>window.LiveParty?.active("slow")};
 })();

@@ -4,6 +4,13 @@
   let drag = null;
 
   // Derive emphasis from the rendered position, including while a finger seeks the loop.
+  for(const ul of track.querySelectorAll("ul"))for(const [k,,name,,label,,file] of LiveParty.gifts){
+    const row=document.createElement("li"),icon=new Image(),art=new Image(),desc=document.createElement("span");
+    icon.className="giftIcon";icon.alt=name;icon.src="assets/live-guide/"+k+"-icon.webp";
+    art.src="assets/live-guide/"+file;art.alt="";desc.textContent=label;
+    row.append(icon,art,desc);ul.append(row);
+  }
+  track.style.animationDuration="42s";
   const cards = [...track.querySelectorAll("li")];
   let emphasized = new Set();
   let lastPaint=-Infinity;
@@ -61,6 +68,12 @@
     "熱狂スタジアム":"この靴を履くと、敵を上から踏んでダメージを与えられるよ。",
     "FESTバース":"戦闘機に変身できる装備が届くよ。拾って乗り込み、空から攻撃しよう。"
   };
+  for(const [,,name,,,hint] of LiveParty.gifts)descriptions[name]=hint;
+  descriptions["スローモーション"]="短い間、足が遅くなるよ。予告中にAで敵に返そう！";
+  const partners=[["列車","青い稲妻"],["雪うさぎ","スノーブルーム"],["バラ","幕開けの花火"],["ボクシンググローブ","赤い稲妻"],["びっくりした魚","クリスタルロッド"]];
+  partners.forEach(([a,b],i)=>{
+    for(const gift of [a,b])descriptions[gift]+=" 別の人の「"+(gift===a?b:a)+"」と8秒以内に揃うと「"+LiveParty.pairs[i][2]+"」！";
+  });
   const tip=document.createElement("aside");tip.className="gift-help";tip.hidden=true;
   tip.setAttribute("role","tooltip");
   function showHelp(){

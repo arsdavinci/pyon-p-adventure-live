@@ -13,9 +13,9 @@ const ids=[5655,15564,11960,7934,15849,232592,7168,11046,18157,9608,7481,1444208
 ids.push(5487,6267,5978,6099,105817);names.push('Finger Heart','Corgi','Train','Happy Holidays','Stadium');expected.push('bomb','cushion','magnet','double','boots');
 ids.push(59511,6007,973132,54566,59313,19448);names.push('Blue Lightning','Boxing Gloves','Crystal Rod','Snow Bloom','Red Lightning','Slow motion');ja.push('青い稲妻','ボクシンググローブ','クリスタルロッド','スノーブルーム','赤い稲妻','スローモーション');expected[14]='train';expected.push('zap','punch','fish','freeze','storm','slow');
 await ev("Promise.all([...document.querySelectorAll('.guideTrack ul:first-child img')].map(i=>i.decode()))");
-assert.deepEqual(rows.map(row=>row[0]).sort(),[...ja,"宝箱"].sort());
+assert.deepEqual(rows.map(row=>row[0]).sort(),[...ja,"宝箱",...await ev("LiveParty.gifts.map(g=>g[2])")].sort());
 for(const mode of ['id','english','japanese']){
-for(let k=0;k<ids.length;k++){let gift=mode==='english'?names[k]:mode==='japanese'?ja[k]:'',giftId=mode==='id'?ids[k]:0;await ev(`events.push({type:'gift',giftId:${giftId},gift:${JSON.stringify(gift)},seq:events.length+1,name:'case${k}',at:Date.now(),count:1})`)}
+for(let k=0;k<ids.length;k++){let gift=mode==='english'?names[k]:mode==='japanese'?ja[k]:'',giftId=mode==='id'?ids[k]:0;await ev(`events.push({type:'gift',giftId:${giftId},gift:${JSON.stringify(gift)},seq:events.length+1,uid:'single-sender',name:'case${k}',at:Date.now(),count:1})`)}
 await new Promise(r=>setTimeout(r,1450));
 for(let k=0;k<ids.length;k++){const out=await ev(`(()=>{state.liveActions=null;state.enemies=[];state.waitingLiveEnemies=[];state.coinItems=[];state.items=[];shows=0;state.playClock=(state.playClock||0)+3;tick();const e=[...state.enemies,...state.waitingLiveEnemies][0],it=state.items[0];return state.liveActions?.queue[0]?.k??(shows>=4?'fire':state.coinItems.length?'coin':e?(${k}===4&&e.enemyKind===2?'ice':'enemy'):it?.shopId??it?.weaponPower??it?.type)})()`);assert.equal(out,expected[k],mode+' '+names[k])}
 console.log(mode,expected.length,'passed')}
@@ -70,7 +70,7 @@ console.log(await ev(`(()=>{
  ok(state.liveActions.active.k==='train'&&state.liveActions.queue[0].k==='fish','no empty cast or blocked train');LiveAssists.update(3.6);LiveAssists.update(6);ok(!state.liveActions.active&&state.liveActions.queue.length===1,'hold until target');
  state.enemies=[flyerEnemy(126,140,90,180)];LiveAssists.update(.14);ok(state.liveActions.active.k==='fish','late target');
  e=setup('train');for(let i=0;i<185;i++)LiveAssists.update(.02);ok(e.hp===8,'train once');
- setup('slow');ok(LiveAssists.slowed(),'slow');LiveAssists.update(3);ok(!LiveAssists.slowed(),'release slow');startDirectCourse(0);ok(!state.liveActions,'round reset');
+ setup('slow');ok(!LiveAssists.slowed(),'warning');LiveParty.update(1.5);ok(LiveAssists.slowed(),'slow');LiveAssists.update(4);LiveParty.update(3);ok(!LiveAssists.slowed(),'release slow');startDirectCourse(0);ok(!state.liveActions,'round reset');
  return 'tutorial, lightning, dodge, combo, fishing, ice platform, train, slow and reset passed'
 })()`));ws.close()
 }finally{await fetch(base+'/json/close/'+tab.id)}

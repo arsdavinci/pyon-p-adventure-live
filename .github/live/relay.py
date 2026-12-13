@@ -53,6 +53,13 @@ def record(event, kind, *, chest_id=None, sender=None, **data):
     counts[kind] += 1
     seq += 1
     name = sender if chest_id else (event.user.nickname or event.user.unique_id)
+    user = getattr(event, "user", None)
+    unique = getattr(event.envelope_info, "send_user_id", "") if chest_id else getattr(user, "unique_id", "")
+    if unique:
+        data["uid"] = hashlib.sha256(f"{session}:{unique}".encode()).hexdigest()[:16]
+    if not chest_id and "avatar" not in data:
+        urls = getattr(getattr(user, "avatar_thumb", None), "m_urls", ()) or ()
+        data["avatar"] = next((u for u in urls if u.startswith("https://")), "")
     history.append(dict(seq=seq, at=int(time.time()*1000), type=kind,
                         name=str(name or "視聴者")[:24], **data))
 

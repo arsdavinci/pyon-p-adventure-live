@@ -26,7 +26,7 @@ for(;tick<680&&state.mode==='playing';tick++){
  if(Math.abs(dist)>210||dist*p.facing<0)keys.add(dist>0?'ArrowRight':'ArrowLeft');if(Math.abs(dy)<20&&tick%6<3)keys.add('KeyX');}
  const d=FX.frame(dt);Story.update(dt);Chat.update(dt);if(d>0)update(d);if(tick%30===0){draw();log.push([tick,Math.round(px),Math.round(py),Math.round(o?.x||0),Math.round(o?.y||0),Math.round(j?.x||0),Math.round(j?.deckY||0),!!j?.rider])}
  if(state.teamPlay.hint?.text?.includes('ナイス連携'))break;
-}keys.clear();return {tick,ok:!!state.teamPlay.hint?.text?.includes('ナイス連携'),ride,mode:state.mode,delta:original-b.hp,log:log.slice(0,12)}})()`);assert(out.ok,k+' failed using controls '+JSON.stringify(out));console.log(k,'triggered by movement and shooting controls',out.tick,'frames')
+}keys.clear();return {tick,ok:!!state.teamPlay.hint?.text?.includes('ナイス連携'),ride,mode:state.mode,delta:original-b.hp,log:log.slice(0,12)}})()`);assert(out.ok,k+' failed using controls '+JSON.stringify(out));assert(await ev('LiveParty.byName("そら").scores[2]>0'),k+' award');console.log(k,'triggered by movement and shooting controls',out.tick,'frames')
 }
 }else{
 const arr=[[4,'punch','bounce',6007],[9,'train','wave',5978],[14,'storm','icicle',59313],[21,'fish','ring',973132],[21,'zap','stream',59511]];

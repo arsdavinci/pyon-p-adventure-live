@@ -56,6 +56,7 @@
     [17,"light",[7481],"ライトオン","Lights On","Light On"],
     [26,"fest",[1444208],"FESTバース","FEST World","FESTverse","FEST Verse"]
   ];
+  for(const [k,id,label,en] of LiveParty.gifts)catalog.push(["party:"+k,k,[id],label,en]);
   const byId=new Map(), byName=new Map();
   const normalize=s=>String(s||"").normalize("NFKC").trim().toLowerCase();
   for(const [effect,art,ids,label,...aliases] of catalog){
@@ -72,7 +73,8 @@
   const text=(v,n)=>typeof v==="string"?v.replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g," ").trim().slice(0,n):"";
   const countOf=v=>Number.isSafeInteger(+v)&&+v>0?Math.min(+v,100000):1;
   const assist=k=>typeof k==="string"&&k.startsWith("assist:");
-  const hazard=k=>["enemy","ice","assist:storm","assist:slow"].includes(k);
+  const special=k=>typeof k==="string"&&/^(party|duo):/.test(k);
+  const hazard=k=>special(k)&&LiveParty.hurtful(k.slice(6))||["enemy","ice","assist:storm","assist:slow"].includes(k);
   const maxPending=128;
   // Leave room for every effect even if only one kind is being sent.
   // A long burst shares a parcel, while the chat keeps individual names.
@@ -81,8 +83,8 @@
   function checkpoint(){
     if(!session||seq===null)return;
     try{
-      const jobs=pending.map(({name,left,unit,effect})=>[name,left,unit,effect]);
-      if(!state.liveHandedOff)for(const a of state.liveActions?.queue??[])jobs.push([a.name,1,a.unit,"assist:"+a.k]);
+      const jobs=pending.map(({name,left,unit,effect,uid,avatar,mate})=>[name,left,unit,effect,uid,avatar,mate]);
+      if(!state.liveHandedOff)for(const a of state.liveActions?.queue??[])jobs.push([a.name,1,a.unit,"assist:"+a.k,a.uid,a.avatar]);
       sessionStorage.setItem(cursorKey,JSON.stringify({session,seq,time:Date.now(),jobs}));
     }catch{}
   }
@@ -91,6 +93,7 @@
   function syncRound(){
     const token=round();
     if(lastState!==token){
+      if(lastState&&wasReady)LiveParty.resetPairs();
       lastState=token;reset();wasReady=false;safeUntil=0;lastEffect=undefined;
       for(let i=pending.length-1;i>=0;i--)if(pending[i].owner&&pending[i].owner!==token)pending.splice(i,1);
       checkpoint();
@@ -129,8 +132,8 @@
     }
     return {x:center,y:p.y+p.h};
   }
-  function spawn(effect,name,value,origin,unit){
-    if(typeof effect==="string"&&effect.startsWith("assist:")){LiveAssists.request(effect.slice(7),name,origin=>spawn("shop:magnet",name,1,origin),unit);return}
+  function spawn(effect,name,value,origin,unit,sender){
+    if(typeof effect==="string"&&effect.startsWith("assist:")){LiveAssists.request(effect.slice(7),name,origin=>spawn("shop:magnet",name,1,origin),unit,sender);return}
     try{if(!origin?.chest)LiveCues.play(effect,unit)}catch{ /* iOS can suspend audio independently. */ }
     const p=state.player,z=state.viewZoom??ZOOM,w=canvas.width/z;
     if(effect==="fire"){
@@ -275,52 +278,62 @@
   function queueGift(gift,e,wait){
     const owner=wait?null:round(),effect=gift.effect;
     const prev=pending.at(-1);
-    if(prev&&prev.owner===owner&&prev.name===e.name&&prev.effect===effect){
+    if(prev&&!e.mate&&prev.uid===e.uid&&prev.owner===owner&&prev.name===e.name&&prev.effect===effect){
       prev.left+=e.count;delete prev.batch;return true;
     }
     const same=pending.filter(j=>j.effect===effect&&j.owner===owner);
     if(same.length>=burstLimit||pending.length>=maxPending){
       const shared=same.at(-1);
       if(shared){
-        if(shared.name!==e.name)shared.name="みんな";
+        if(shared.name!==e.name||shared.uid!==e.uid){shared.name="みんな";shared.uid="";shared.avatar="";if(e.mate)shared.mate={name:"仲間たち"}}
         shared.left+=e.count;delete shared.batch;return true;
       }
-      // One extra slot per previously absent effect/owner pair (24 x 2).
+      // One extra slot per previously absent effect/owner pair.
     }
-    pending.push({unit:e.unitCoins,owner,effect,name:e.name,left:e.count});return true;
+    pending.push({unit:e.unitCoins,owner,effect,name:e.name,left:e.count,uid:e.uid,avatar:e.avatar,mate:e.mate});return true;
   }
   // A successful clear may race the delivery tick. Transfer only parcels
   // that have not landed or started. A manual retry still resets the round.
   window.liveStageCleared=()=>{
     if(state.liveHandedOff)return;
-    state.liveHandedOff=true;
+    state.liveHandedOff=true;LiveParty.resetPairs();
     for(const j of pending)if(j.owner===round())j.owner=null;
-    const carry=(effect,name,count=1,unitCoins=0)=>queueGift({effect},{name,count,unitCoins},true);
+    const carry=(effect,name,count=1,unitCoins=0,sender={})=>queueGift({effect},{name,count,unitCoins,uid:sender.uid,avatar:sender.avatar},true);
     for(const it of state.items)if(it.giftSender&&it.delivery?.t<1&&it.life>0){
       carry(it.type==="liveShop"?"shop:"+it.shopId:it.type==="power"?it.weaponPower:it.type,it.giftSender);
     }
     for(const c of state.coinItems)if(c.giftSender&&!c.taken&&c.throwAt!=null)carry("coin",c.giftSender,c.liveValue??1);
-    for(const j of state.liveActions?.queue??[])carry("assist:"+j.k,j.name,1,j.unit);
+    for(const j of state.liveActions?.queue??[])carry("assist:"+j.k,j.name,1,j.unit,j);
     const a=state.liveActions?.active;
     if(a?.k==="train"&&!a.dropped)carry("shop:magnet",a.name);
     if(pending.length){interrupted=true;checkpoint()}
   };
   let banner;
+  window.liveCheerReady=()=>gauge>=3;
+  window.spendLiveCheer=()=>{
+    if(gauge<3)return false;
+    gauge=0;meter.textContent="「応援」とコメントしてね　0/5";return true;
+  };
   function accept(raw){
     const e={name:text(raw.name,18)||"視聴者",gift:text(raw.gift,48),count:countOf(raw.count),type:raw.type,
-      avatar:text(raw.avatar,1024),unitCoins:Math.max(0,Math.min(1000000,Number(raw.unitCoins)||0))};
+      uid:text(raw.uid,48),at:Number.isFinite(raw.at)?raw.at:Date.now(),avatar:text(raw.avatar,1024),unitCoins:Math.max(0,Math.min(1000000,Number(raw.unitCoins)||0))};
     if(e.type==="comment"){
       e.text=text(raw.text,300);if(!e.text)return;
+      if(playing()||state.mode==="rescue")LiveParty.person(e);
       ViewerChat.enqueue(e);
       const now=performance.now();
       if(e.text!=="応援"||!ready()||now<cheerAfter||window.liveGiant())return;
-      cheerAfter=now+650;
+      cheerAfter=now+650;LiveParty.cheer(e);
       if(++gauge===5){gauge=0;giantUntil=(state.playClock||0)+7;notify("みんなの応援で巨大化！")}
       meter.textContent="「応援」とコメントしてね　"+gauge+"/5";return;
     }
     if(e.type!=="gift")return;
     const gift=byId.get(Number(raw.giftId))??byName.get(normalize(e.gift));
     const wait=!ready(), ok=gift&&queueGift(gift,e,wait);
+    if(ok){
+      const duo=LiveParty.pair(gift.effect,e);
+      if(duo)queueGift(duo,{...e,count:1,mate:duo.mate},wait);
+    }
     if(wait&&ok){interrupted=true;wasReady=false}
     const reason=!ok?"ありがとう！ お礼のみ":wait?"受取済み · 操作開始後にお届け":"";
     if(reason){if(!banner)receiptBurst=0;receiptBurst++;banner=[e,gift,reason]}
@@ -346,6 +359,8 @@
     const clock=state.playClock||0;
     const canDeliver=j=>{
       if(hazard(j.effect)&&(clock<safeUntil||clock<(state.liveHazardAfter||0)))return false;
+      if(special(j.effect))return LiveParty.can(j.effect.replace(/^party:/,""));
+      if(j.effect==="assist:slow"&&!LiveParty.can(j.effect))return false;
       if(j.effect==="enemy"||j.effect==="ice")return state.enemies.filter(e=>e.liveMock&&e.alive).length<10;
       if(j.effect==="chest")return roomForItems&&!state.liveChest;
       if(assist(j.effect))return LiveAssists.hasRoom(j.effect.slice(7));
@@ -357,10 +372,12 @@
     if(slot<0)slot=pending.findIndex(canDeliver);
     if(slot<0)return;
     const job=pending[slot],k=job.effect;
+    LiveParty.person(job);
     if(k==="chest"){beginChest(job);return}
     const repeatable=k==="coin"||k==="hp"||k==="manju"||k==="shop:bomb"||typeof k==="number"||k==="enemy"||k==="ice";
     let value=k==="coin"?Math.min(job.left,job.batch??=Math.ceil(job.left/20)):repeatable?1:job.left;
-    if(k==="coin"){
+    if(special(k))LiveParty.start(k.replace(/^party:/,""),job);
+    else if(k==="coin"){
       state.coinItems=state.coinItems.filter(c=>!c.giftSender||!c.taken);
       const active=state.coinItems.filter(c=>c.giftSender);
       if(active.length>=24){
@@ -368,8 +385,9 @@
         if(c.giftSender!==job.name)c.giftSender="みんな";
         c.liveValue+=job.left;value=job.left;
         const at=landing();c.x=c.landX=at.x;c.y=c.landY=at.y-18;
-      }else spawn(k,job.name,value,null,job.unit);
-    }else spawn(k,job.name,value,null,job.unit);
+      }else spawn(k,job.name,value,null,job.unit,job);
+    }else spawn(k,job.name,value,null,job.unit,job);
+    if(k==="hp")state.items.at(-1).giftUid=job.uid;
     if(hazard(k))state.liveHazardAfter=clock+1.2;
     lastEffect=k;job.left-=value;job.owner=round();pending.splice(slot,1);
     if(job.left>0)pending.push(job);
@@ -405,6 +423,7 @@
           seq=0;continue;
         }
         syncRound();
+        LiveParty.connected(f.status==="connected",f.session);
         const newSession=session!==f.session;
         if(seq===null||newSession){
           const first=!session;seq=0;session=f.session;
@@ -414,8 +433,8 @@
               seq=saved.seq;
               if(Array.isArray(saved.jobs))for(const row of saved.jobs.slice(0,maxPending+catalog.length*2+28)){
                 if(!Array.isArray(row))continue;
-                const [name,left,unit,effect]=row;
-                if((effect==="shop:magnet"||catalog.some(g=>g[0]===effect))&&Number.isSafeInteger(left)&&left>0)pending.push({owner:null,effect,name:text(name,18)||"視聴者",left,unit:Number(unit)||0});
+                const [name,left,unit,effect,uid,avatar,mate]=row;
+                if(((/^duo:[0-4]$/.test(effect)&&mate&&typeof mate.name==="string")||effect==="shop:magnet"||catalog.some(g=>g[0]===effect))&&Number.isSafeInteger(left)&&left>0)pending.push({owner:null,effect,uid:text(uid,48),avatar:text(avatar,1024),mate,name:text(name,18)||"視聴者",left,unit:Number(unit)||0});
               }
             }else for(const e of f.events)if(e&&Number.isSafeInteger(e.seq)&&e.seq<=f.seq&&e.at<opened)seq=Math.max(seq,e.seq);
           }
@@ -434,6 +453,7 @@
         renderStatus();
         failures=0;await delay(1100);
       }catch{
+        LiveParty.connected(false,session);
         connection="LIVE未接続 @"+channel;renderStatus();
         if(++failures>=3){endpoint="";failures=0}
         await delay(endpoint?3500:10000);

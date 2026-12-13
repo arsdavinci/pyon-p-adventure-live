@@ -14,11 +14,12 @@ const LiveTeam=(()=>{
   const rows=k=>k===3?pairs.slice(3):pairs.slice(k,k+1);
   function firstTips(){if(Story.data.seen.liveTeamBasics)return [];Story.data.seen.liveTeamBasics=true;Story.persist();return [
     ["yana","視聴者と連携できます。金魚ロボが敵を釣り上げたら、星を撃ってみてください。","Shoot the star on an enemy that the fishing robot lifts."],
-    ["yana","列車にはジャンプで乗れます。ボス戦の前には、その相手に合った作戦を説明します。","Jump onto a train to ride it. I will explain each boss tactic before the fight."]
+    ["yana","ギフト欄の長押しで合体技を確認できます。別の人と8秒以内に組み合わせてください。","Hold a gift to see its combo. Two viewers can pair gifts within eight seconds."],
+    ["yana","列車にはジャンプで乗れます。お邪魔の予告が出たら、Aで跳ね返しましょう。","Jump onto the train. Press A during a prank warning to send it back!"]
   ]}
   const pics={};for(const key of ["boxing","train","red-bolt","rod","blue-bolt","yana"]){const i=new Image();i.src=key==="yana"?"assets/portrait-yanabis.webp":"assets/live-guide/"+key+"-icon.webp";pics[key]=i}
   function hint(ja,en,sec=2.3){S().hint={text:language==="ja"?ja:en,ttl:sec}}
-  function success(name,x,y){hint(name+" × ぴょんぴー　ナイス連携！",name+" × Pyon-P · Nice team!",2.2);FX.starGet(x,y);playSfx("snackStar",x)}
+  function success({name,uid,b},x,y){if(b&&window.LiveParty)LiveParty.credit(LiveParty.byName(name,uid),2);hint(name+" × ぴょんぴー　ナイス連携！",name+" × Pyon-P · Nice team!",2.2);FX.starGet(x,y);playSfx("snackStar",x)}
   function brief(e){return e&&e.bossKind>=0&&e.bossKind<4&&!Story.data.seen["liveTeamBoss"+e.bossKind]?rows(e.bossKind):[]}
   function finishBrief(e){Story.data.seen["liveTeamBoss"+e.bossKind]=true;Story.persist()}
   function drawBrief(row,page,count){
@@ -55,7 +56,7 @@ const LiveTeam=(()=>{
       j.dir=b&&mid(b)<mid(p)?-1:1;j.from=j.dir>0?v-105:v+w+105;j.to=j.dir>0?v+w+220:v-220;
       j.deckY=isUnderwaterStage()?clamp(p.y+p.h-66,58+p.h+6,worldBottom()-100):p.y+p.h-66;j.y=j.deckY+58;j.lastX=j.from;j.end=3.5}
     if(!eligible(j.k))return;
-    const o=S().opening,b=o.b,p=state.player;o.claimed=true;o.name=j.name;o.ttl=j.k==="train"?4.8:5;j.team=o;
+    const o=S().opening,b=o.b,p=state.player;o.claimed=true;o.name=j.name;o.uid=j.uid;o.ttl=j.k==="train"?4.8:5;j.team=o;
     // The attack effect is separate from a held normal enemy. Never freeze the boss AI.
     if(j.e?.liveHold===j)delete j.e.liveHold;j.e=null;
     if(j.k==="punch"){
@@ -69,7 +70,7 @@ const LiveTeam=(()=>{
     if(j.k==="train")hint("列車にジャンプ → 排気口を撃って！","Board the train and shoot the vent!",3.5)
   }
   function pay(o,frac){const hp=o.b.hp;if(o.b.alive)damageEnemy(o.b,Math.ceil(o.b.maxHp*frac),true);return o.b.hp<hp}
-  function launch(o,name,kind){const s=S();s.objects.push({kind,name,b:o.b,x:o.x,y:o.y,t:0});o.ttl=0}
+  function launch(o,name,kind){const s=S();s.objects.push({kind,name,uid:o.uid,b:o.b,x:o.x,y:o.y,t:0});o.ttl=0}
   function attach(j,dt){const o=j.team;if(!o||o.ttl<=0)return;
     if(j.k==="fish"){j.x=o.x;j.y=o.y;j.startY=cy(o.b)+10}
     if(j.k==="storm"&&j.t<1.55){j.x=mid(state.player);j.y=state.player.y+state.player.h}
@@ -77,14 +78,14 @@ const LiveTeam=(()=>{
   function ice(j){const o=j.team;if(o?.ttl>0&&Math.abs(j.x-o.x)<78){launch(o,j.name,"ice");return true}return false}
   function starShot(e,direction){const j=e.liveHold;if(j?.k!=="fish"||j.team||j.t/j.end<.27||j.t/j.end>.78)return false;
     j.e=null;const shot={kind:"star",e,x:mid(e),y:cy(e),dir:direction||state.player.facing||1,t:0,name:j.name,hit:new Set()};
-    e.liveHold=shot;S().objects.push(shot);success(j.name,shot.x,shot.y);return true
+    e.liveHold=shot;S().objects.push(shot);success(j,shot.x,shot.y);return true
   }
   function beam(r,projectile){const o=S().opening;if(!o?.claimed||o.ttl<=0||!o.b.alive||o.b.invuln>0)return false;
     const box={x:o.x-27,y:o.y-27,w:54,h:54};
     if(!hit(r,box))return false;
-    if(o.k==="fish"&&o.age>.7){o.b.teamOpen=4;success(o.name,o.x,o.y);FX.flash("#ffefae",.18,.15);o.ttl=0;return true}
+    if(o.k==="fish"&&o.age>.7){o.b.teamOpen=4;success(o,o.x,o.y);FX.flash("#ffefae",.18,.15);o.ttl=0;return true}
     if(o.k==="zap"&&o.age>.55){launch(o,o.name,"bubble");return true}
-    if(o.k==="train"&&projectile?.teamTrain===o){pay(o,.12);success(o.name,o.x,o.y);o.ttl=0;return true}
+    if(o.k==="train"&&projectile?.teamTrain===o){pay(o,.12);success(o,o.x,o.y);o.ttl=0;return true}
     return false
   }
   function update(dt){
@@ -107,7 +108,7 @@ const LiveTeam=(()=>{
         if(v.t>1.15||!v.e.alive){delete v.e.liveHold;if(v.e.alive)damageEnemy(v.e,Math.max(5,v.e.hp??5),true);v.done=true}
       }else if(!v.b.alive){v.done=true}
       else {const f=Math.min(1,dt/Math.max(.001,.53-v.t));v.x+=(mid(v.b)-v.x)*f;v.y+=(cy(v.b)-v.y)*f;
-        if(v.t>=.5){if(pay(v,v.kind==="ice"?.16:.12)){success(v.name,v.x,v.y);FX.shake(.18)}v.done=true}}
+        if(v.t>=.5){if(pay(v,v.kind==="ice"?.16:.12)){success(v,v.x,v.y);FX.shake(.18)}v.done=true}}
     }
     s.objects=s.objects.filter(v=>!v.done)
   }

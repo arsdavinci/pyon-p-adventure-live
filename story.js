@@ -1407,6 +1407,7 @@
     data.liveCourse=unlockedCourse;
     persist();
     state.mode = "stageClear";
+    window.LiveParty?.finish();
     FX.resetCombo();
     FX.confetti(opts.boss ? 90 : 60);
     FX.flash("#ffffff", 0.45, 0.4);
@@ -1427,6 +1428,7 @@
       rc.t = 10;
       return;
     }
+    if(window.LiveParty?.advanceResult())return;
     rc.leaving = true;
     playSfx("confirm");
     FX.startTransition({
@@ -1473,6 +1475,7 @@
   }
 
   function drawStageClear() {
+    if(window.LiveParty?.drawRecord())return;
     if (!rc) return;
     const W = canvas.width;
     const t = rc.t;
@@ -1628,7 +1631,7 @@
       ctx.lineWidth = 6;
       ctx.strokeStyle = "rgba(44, 30, 92, 0.9)";
       ctx.fillStyle = "#ffffff";
-      const msg = L("▶ ボタン / タップで つぎへ", "▶ Press a button / tap to continue");
+      const msg = state.liveResult?(state.liveResult.winners.length?"▶ 表彰式へ":"▶ 集合写真へ"):L("▶ ボタン / タップで つぎへ", "▶ Press a button / tap to continue");
       ctx.strokeText(msg, W / 2, py + ph + 36);
       ctx.fillText(msg, W / 2, py + ph + 36);
     }
